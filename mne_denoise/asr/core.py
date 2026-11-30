@@ -86,6 +86,12 @@ class ASR(BaseEstimator, TransformerMixin):
         Relative covariance eigenvalue floor.
     filter_kind : {"none", "asr", "highpass"}, default="asr"
         Filter used for statistics; reconstructed output uses the original data.
+    filter_cutoff : float or None, default=None
+        Corner frequency in Hz of the ``"highpass"`` statistics filter, for
+        example 80 Hz to make muscle rather than alpha or evoked power trigger
+        reconstruction in MEG; None keeps ``min(0.5, 0.1 * sfreq)``.
+    filter_order : int, default=2
+        Butterworth order of the ``"highpass"`` statistics filter.
     window_criterion : float, int, or None, default=None
         Optional final retained-sample criterion.
     window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)
@@ -163,6 +169,8 @@ class ASR(BaseEstimator, TransformerMixin):
         cov_estimator: str = "geometric_median",
         regularization: float = 1e-8,
         filter_kind: str = "asr",
+        filter_cutoff: float | None = None,
+        filter_order: int = 2,
         window_criterion: float | int | None = None,
         window_criterion_tolerances: tuple[float, float] = (-np.inf, 7.0),
         lookahead: float | None = None,
@@ -195,6 +203,8 @@ class ASR(BaseEstimator, TransformerMixin):
         self.cov_estimator = cov_estimator
         self.regularization = regularization
         self.filter_kind = filter_kind
+        self.filter_cutoff = filter_cutoff
+        self.filter_order = filter_order
         self.window_criterion = window_criterion
         self.window_criterion_tolerances = window_criterion_tolerances
         self.lookahead = lookahead
@@ -301,6 +311,8 @@ class ASR(BaseEstimator, TransformerMixin):
             cov_estimator=self.cov_estimator,
             regularization=self.regularization,
             filter_kind=self.filter_kind,
+            filter_cutoff=self.filter_cutoff,
+            filter_order=self.filter_order,
             method=self.method,
             max_mem_mb=self.max_mem_mb,
             callback=callback,
