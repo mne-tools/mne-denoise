@@ -27,16 +27,12 @@ state, `transform` applies it without mutating the input, and
 - `cutoff` is a multiplier in the calibrated component space. Lower values
   generally reconstruct more components, but its effect depends on calibration
   and processing settings.
-- `filter_kind` sets the statistics filter, the filter applied to the copy of
-  the data on which ASR computes its statistics. The default `"asr"` filter,
-  from the reference implementation (clean_rawdata `asr_calibrate.m`), targets
-  a gain of 3 at 0 Hz, 0.75 at 2 Hz, 0.33 from 3 to 13 Hz, 1 from 16 to 40 Hz
-  and 3 from 80 Hz up. `"highpass"` is a Butterworth high-pass, by default of
-  order 2 with its corner at `min(0.5, 0.1 * sfreq)` Hz; `filter_freq` and
-  `filter_order`, which are mne-denoise extensions, change the corner and
-  order. `"none"` applies no filter. Components flagged on the filtered copy
-  are removed from the unfiltered data at all frequencies, including below a
-  high-pass corner.
+- `filter_kind` sets the statistics filter, applied only to the copy of the
+  data on which ASR computes its statistics. The default `"asr"` filter, from
+  clean_rawdata `asr_calibrate.m`, is less sensitive at alpha and beta and more
+  sensitive at delta (blinks) and gamma (muscle). `filter_freq` and
+  `filter_order` (mne-denoise extensions) set the corner and order of
+  `"highpass"`. Flagged components are removed at all frequencies.
 - `method="standard"` is the default. `"riemannian_windowed"` uses the
   windowed Riemannian backend; `"riemannian"` requires
   `experimental=True` {footcite:p}`blum2019_riemannian_asr`.
