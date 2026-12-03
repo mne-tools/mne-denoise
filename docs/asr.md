@@ -27,6 +27,14 @@ state, `transform` applies it without mutating the input, and
 - `cutoff` is a multiplier in the calibrated component space. Lower values
   generally reconstruct more components, but its effect depends on calibration
   and processing settings.
+- `filter_kind` controls the statistics-only filter (`"asr"` inverse-EEG
+  weighting by default, `"highpass"`, or `"none"`). With
+  `filter_kind="highpass"`, `filter_cutoff` and `filter_order` configure the
+  Butterworth corner frequency and order; this shapes only calibration and
+  window detection, while flagged components are removed from the unfiltered
+  data at all frequencies. High corners (for example, 80 Hz for MEG muscle)
+  are user choices not validated in the ASR literature—verify signal
+  preservation below the corner on your own data.
 - `method="standard"` is the default. `"riemannian_windowed"` uses the
   windowed Riemannian backend; `"riemannian"` requires
   `experimental=True` {footcite:p}`blum2019_riemannian_asr`.

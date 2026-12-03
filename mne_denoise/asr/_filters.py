@@ -20,14 +20,21 @@ def _design_statistics_filter(
     ``min(0.5, 0.1 * sfreq)`` Hz.
     """
     if filter_kind != "highpass" and (filter_cutoff is not None or filter_order != 2):
-        raise ValueError("filter_cutoff and filter_order apply to filter_kind='highpass' only")
+        raise ValueError(
+            "filter_cutoff and filter_order apply to filter_kind='highpass' only"
+        )
     if filter_kind == "none":
         return np.array([1.0]), np.array([1.0])
     if filter_kind not in ("asr", "highpass"):
         raise ValueError("filter_kind must be 'none', 'asr', or 'highpass'")
     if filter_kind == "asr":
         return _design_asr_filter(sfreq)
-    if int(filter_order) != filter_order or filter_order < 1:
+    if (
+        isinstance(filter_order, bool)
+        or not np.isfinite(filter_order)
+        or int(filter_order) != filter_order
+        or filter_order < 1
+    ):
         raise ValueError("filter_order must be a positive integer")
     if filter_cutoff is None:
         cutoff = min(0.5, sfreq * 0.1)
@@ -36,7 +43,9 @@ def _design_statistics_filter(
     else:
         cutoff = float(filter_cutoff)
         if not 0 < cutoff < sfreq / 2:
-            raise ValueError("filter_cutoff must lie between 0 and the Nyquist frequency")
+            raise ValueError(
+                "filter_cutoff must lie between 0 and the Nyquist frequency"
+            )
     return signal.butter(int(filter_order), cutoff, btype="highpass", fs=sfreq)
 
 

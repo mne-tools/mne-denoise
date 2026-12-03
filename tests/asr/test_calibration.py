@@ -253,7 +253,9 @@ def test_asr_calibration_is_invariant_to_eeg_unit_scaling():
     )
 
 
-def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_order() -> None:
+def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_order() -> (
+    None
+):
     """A high-pass statistics filter at a chosen corner and order is the matching Butterworth design."""
     from scipy import signal
 
@@ -262,7 +264,9 @@ def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_
     sfreq = 600.0
     rng = np.random.default_rng(0)
     X = rng.standard_normal((6, int(60 * sfreq)))
-    state, info = calibrate_asr(X, sfreq, filter_kind="highpass", filter_cutoff=80.0, filter_order=4)
+    state, info = calibrate_asr(
+        X, sfreq, filter_kind="highpass", filter_cutoff=80.0, filter_order=4
+    )
     b, a = signal.butter(4, 80.0, btype="highpass", fs=sfreq)
     np.testing.assert_allclose(state.filter_b, b)
     np.testing.assert_allclose(state.filter_a, a)
@@ -281,6 +285,8 @@ def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_
         {"filter_kind": "asr", "filter_order": 4},
         {"filter_kind": "highpass", "filter_cutoff": 400.0},
         {"filter_kind": "highpass", "filter_order": 0},
+        {"filter_kind": "highpass", "filter_order": True},
+        {"filter_kind": "highpass", "filter_order": 2.5},
     ],
 )
 def test_calibrate_asr_rejects_highpass_settings_it_cannot_use(kwargs) -> None:

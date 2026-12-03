@@ -95,6 +95,9 @@ def calibrate_asr(
     filter_cutoff : float or None, default=None
         Corner frequency in Hz of the ``"highpass"`` statistics filter; None
         keeps ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
+        The calibration model is estimated from the filtered data; see
+        :class:`~mne_denoise.asr.ASR` for what a high corner does and does not
+        change.
     filter_order : int, default=2
         Butterworth order of the ``"highpass"`` statistics filter. Only valid
         with ``filter_kind="highpass"``.
@@ -175,7 +178,9 @@ def calibrate_asr(
         clean_sample_mask = np.ones(n_times, dtype=bool)
         X_calibration = X
 
-    filter_b, filter_a = _design_statistics_filter(sfreq, filter_kind, filter_cutoff, filter_order)
+    filter_b, filter_a = _design_statistics_filter(
+        sfreq, filter_kind, filter_cutoff, filter_order
+    )
     X_clean, filter_zi = _lfilter_channels(X_calibration, filter_b, filter_a)
     riemannian_info: dict[str, Any] = {}
     # Both Riemannian variants aggregate block covariances with Riemannian primitives

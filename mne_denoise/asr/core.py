@@ -87,11 +87,19 @@ class ASR(BaseEstimator, TransformerMixin):
     filter_kind : {"none", "asr", "highpass"}, default="asr"
         Filter used for statistics; reconstructed output uses the original data.
     filter_cutoff : float or None, default=None
-        Corner frequency in Hz of the ``"highpass"`` statistics filter, for
-        example 80 Hz to make muscle rather than alpha or evoked power trigger
-        reconstruction in MEG; None keeps ``min(0.5, 0.1 * sfreq)``.
+        Corner frequency in Hz of the ``"highpass"`` statistics filter; None
+        keeps ``min(0.5, 0.1 * sfreq)``. The filter shapes only what ASR
+        measures: the calibration model and the per-window decision to
+        reconstruct. A flagged component is removed from the unfiltered data
+        at all frequencies, including those below the corner. A high corner,
+        for example 80 Hz so that muscle rather than alpha or evoked power
+        triggers reconstruction in MEG, is a user choice and not a setting
+        validated in the ASR literature; check what it removes below the
+        corner on your own data.
     filter_order : int, default=2
-        Butterworth order of the ``"highpass"`` statistics filter.
+        Butterworth order of the ``"highpass"`` statistics filter. The filter
+        attenuates gradually below the corner: a 4th-order filter at 80 Hz
+        still passes 60 Hz at about -11 dB.
     window_criterion : float, int, or None, default=None
         Optional final retained-sample criterion.
     window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)
