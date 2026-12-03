@@ -311,10 +311,22 @@ def test_calibrate_asr_rejects_highpass_settings_it_cannot_use(kwargs) -> None:
         calibrate_asr(X, 600.0, **kwargs)
 
 
-def test_calibrate_asr_rejects_numerically_unstable_highpass_filter() -> None:
-    """High-order transfer-function high-pass designs with poles >= 1 raise ValueError."""
+@pytest.mark.parametrize(
+    ("sfreq", "kwargs"),
+    [
+        (1000.0, {"filter_kind": "highpass", "filter_order": 6}),
+        (
+            5000.0,
+            {"filter_kind": "highpass", "filter_cutoff": 0.1, "filter_order": 4},
+        ),
+    ],
+)
+def test_calibrate_asr_rejects_numerically_unstable_highpass_filter(
+    sfreq, kwargs
+) -> None:
+    """Transfer-function high-pass designs with excessive pole drift raise ValueError."""
     from mne_denoise.asr import calibrate_asr
 
-    X = np.random.default_rng(2).standard_normal((4, 6000))
+    X = np.random.default_rng(2).standard_normal((4, int(10 * sfreq)))
     with pytest.raises(ValueError, match="unstable"):
-        calibrate_asr(X, 1000.0, filter_kind="highpass", filter_order=6)
+        calibrate_asr(X, sfreq, **kwargs)

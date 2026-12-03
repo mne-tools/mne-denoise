@@ -9,6 +9,11 @@ from scipy import signal
 from scipy.linalg import toeplitz
 
 
+def _resolve_highpass_cutoff(sfreq: float, filter_cutoff: float | None) -> float:
+    """Resolve the corner frequency in Hz for ``filter_kind='highpass'``."""
+    return min(0.5, sfreq * 0.1) if filter_cutoff is None else float(filter_cutoff)
+
+
 def _design_statistics_filter(
     sfreq: float,
     filter_kind: str,
@@ -21,9 +26,7 @@ def _design_statistics_filter(
     only; with ``filter_cutoff=None`` the high-pass keeps its default corner of
     ``min(0.5, 0.1 * sfreq)`` Hz.
     """
-    if filter_kind != "highpass" and (
-        filter_cutoff is not None or isinstance(filter_order, bool) or filter_order != 2
-    ):
+    if filter_kind != "highpass" and (filter_cutoff is not None or filter_order != 2):
         raise ValueError(
             "filter_cutoff and filter_order apply to filter_kind='highpass' only"
         )
@@ -42,26 +45,33 @@ def _design_statistics_filter(
     ):
         raise ValueError("filter_order must be a positive integer")
     order = int(filter_order)
+    if filter_cutoff is not None and (
+        isinstance(filter_cutoff, bool) or not isinstance(filter_cutoff, Real)
+    ):
+        raise ValueError("filter_cutoff must be a real number")
+    cutoff = _resolve_highpass_cutoff(sfreq, filter_cutoff)
     if filter_cutoff is None:
-        cutoff = min(0.5, sfreq * 0.1)
         if cutoff >= sfreq / 2:
             return np.array([1.0]), np.array([1.0])
-    else:
-        if isinstance(filter_cutoff, bool) or not isinstance(filter_cutoff, Real):
-            raise ValueError(
-                "filter_cutoff must lie between 0 and the Nyquist frequency"
-            )
-        cutoff = float(filter_cutoff)
-        if not np.isfinite(cutoff) or not 0 < cutoff < sfreq / 2:
-            raise ValueError(
-                "filter_cutoff must lie between 0 and the Nyquist frequency"
-            )
+    elif not np.isfinite(cutoff) or not 0 < cutoff < sfreq / 2:
+        raise ValueError("filter_cutoff must lie between 0 and the Nyquist frequency")
     b, a = signal.butter(order, cutoff, btype="highpass", fs=sfreq)
-    if (
-        not np.all(np.isfinite(b))
-        or not np.all(np.isfinite(a))
-        or np.any(np.abs(np.roots(a)) >= 1.0)
-    ):
+    _, p_exact, _ = signal.butter(
+        order, cutoff, btype="highpass", fs=sfreq, output="zpk"
+    )
+    if not np.all(np.isfinite(b)) or not np.all(np.isfinite(a)):
+        unstable = True
+    else:
+        roots = np.roots(a)
+        unstable = (
+            roots.size != p_exact.size
+            or bool(np.any(np.abs(roots) >= 1.0))
+            or any(
+                float(np.min(np.abs(roots - p))) >= 1e-2 * (1.0 - abs(p))
+                for p in p_exact
+            )
+        )
+    if unstable:
         raise ValueError(
             f"High-pass Butterworth statistics filter (order={order}, "
             f"cutoff={cutoff:g} Hz at sfreq={sfreq:g} Hz) is numerically "

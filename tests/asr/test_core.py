@@ -425,10 +425,12 @@ def test_asr_statistics_filter_decides_which_bursts_trigger_reconstruction(
     assert np.var(residual) < 0.05 * np.var(muscle_below_80)
 
 
-def test_asr_rejects_highpass_filter_params_for_other_filter_kinds():
-    """ASR.fit surfaces the highpass-only error for filter_cutoff and filter_order."""
+def test_asr_rejects_invalid_or_unstable_statistics_filter_params():
+    """ASR.fit surfaces highpass-only and pole-stability errors."""
     X = np.random.default_rng(0).standard_normal((4, 6000))
     with pytest.raises(ValueError, match="highpass"):
         ASR(sfreq=600.0, filter_kind="asr", filter_cutoff=80.0).fit(X)
+    with pytest.raises(ValueError, match="real number"):
+        ASR(sfreq=600.0, filter_kind="highpass", filter_cutoff="80").fit(X)
     with pytest.raises(ValueError, match="unstable"):
         ASR(sfreq=1000.0, filter_kind="highpass", filter_order=6).fit(X)

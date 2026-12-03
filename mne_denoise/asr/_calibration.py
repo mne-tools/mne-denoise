@@ -10,7 +10,11 @@ from .._logging import logger, verbose
 from ..progress import _emit_progress, _ProgressCallback, _validate_callback
 from ._covariance import _aggregate_block_covariances
 from ._distribution import fit_rms_distribution
-from ._filters import _design_statistics_filter, _lfilter_channels
+from ._filters import (
+    _design_statistics_filter,
+    _lfilter_channels,
+    _resolve_highpass_cutoff,
+)
 from ._spd import (
     _regularize_spd,
     _riemannian_nonlinear_eigenspace,
@@ -262,7 +266,7 @@ def calibrate_asr(
         "covariance_geometry": method,
         "filter_kind": filter_kind,
         "filter_cutoff": (
-            (min(0.5, sfreq * 0.1) if filter_cutoff is None else float(filter_cutoff))
+            _resolve_highpass_cutoff(sfreq, filter_cutoff)
             if filter_kind == "highpass"
             else None
         ),
