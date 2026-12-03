@@ -86,12 +86,13 @@ class ASR(BaseEstimator, TransformerMixin):
         Relative covariance eigenvalue floor.
     filter_kind : {"none", "asr", "highpass"}, default="asr"
         Filter used for statistics; reconstructed output uses the original data.
-    filter_cutoff : float or None, default=None
+    filter_freq : float or None, default=None
         Corner frequency in Hz of the ``"highpass"`` statistics filter. None
         uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
     filter_order : int, default=2
         Butterworth order of the ``"highpass"`` statistics filter. Only valid
-        with ``filter_kind="highpass"``.
+        with ``filter_kind="highpass"``. An order that cannot be applied
+        accurately at the requested corner and ``sfreq`` raises ``ValueError``.
     window_criterion : float, int, or None, default=None
         Optional final retained-sample criterion.
     window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)
@@ -130,10 +131,19 @@ class ASR(BaseEstimator, TransformerMixin):
     calibrate on representative clean data; the synthetic example only illustrates
     the estimator lifecycle :footcite:p:`kothe_jung2016_asr,chang2018_asr,chang2020_asr`.
 
-    The statistics filter only decides which windows are reconstructed; flagged
-    components are removed from the unfiltered data at all frequencies. High-pass
-    corners far above 0.5 Hz, such as 80 Hz, are not validated in the ASR
-    literature.
+    ASR computes its statistics on a copy of the data passed through the
+    statistics filter set by ``filter_kind``. These statistics give the
+    calibration thresholds and, in each window, the principal components of the
+    window covariance and which of them exceed the threshold set by ``cutoff``.
+    The components that exceed it are removed from the unfiltered data, so they
+    lose power at all frequencies, including below the corner of a
+    ``"highpass"`` statistics filter. The reference implementation
+    (``asr_calibrate.m`` in the EEGLAB clean_rawdata plugin) uses the ``"asr"``
+    filter, which its documentation describes as less sensitive at alpha and
+    beta frequencies and more sensitive at delta (blinks) and gamma (muscle)
+    frequencies. ``filter_freq`` and ``filter_order`` are mne-denoise
+    extensions; with a high corner such as 80 Hz, check on your own data how
+    much signal below the corner is removed.
 
     References
     ----------
@@ -174,7 +184,7 @@ class ASR(BaseEstimator, TransformerMixin):
         cov_estimator: str = "geometric_median",
         regularization: float = 1e-8,
         filter_kind: str = "asr",
-        filter_cutoff: float | None = None,
+        filter_freq: float | None = None,
         filter_order: int = 2,
         window_criterion: float | int | None = None,
         window_criterion_tolerances: tuple[float, float] = (-np.inf, 7.0),
@@ -208,7 +218,7 @@ class ASR(BaseEstimator, TransformerMixin):
         self.cov_estimator = cov_estimator
         self.regularization = regularization
         self.filter_kind = filter_kind
-        self.filter_cutoff = filter_cutoff
+        self.filter_freq = filter_freq
         self.filter_order = filter_order
         self.window_criterion = window_criterion
         self.window_criterion_tolerances = window_criterion_tolerances
@@ -316,7 +326,7 @@ class ASR(BaseEstimator, TransformerMixin):
             cov_estimator=self.cov_estimator,
             regularization=self.regularization,
             filter_kind=self.filter_kind,
-            filter_cutoff=self.filter_cutoff,
+            filter_freq=self.filter_freq,
             filter_order=self.filter_order,
             method=self.method,
             max_mem_mb=self.max_mem_mb,

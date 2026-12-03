@@ -331,7 +331,7 @@ def test_asr_warns_for_unfiltered_projected_input(synthetic_burst_data):
 
 
 def _muscle_and_alpha_bursts():
-    """MEG-like recording with a strong alpha burst and a muscle burst.
+    """Synthetic 16-channel recording with a strong alpha burst and a muscle burst.
 
     Sensor noise plus a 10 Hz alpha source; between 8 and 10 s the alpha source
     grows tenfold, and between 20 and 21 s a muscle source, broadband above
@@ -379,7 +379,7 @@ def _muscle_and_alpha_bursts():
 @pytest.mark.parametrize(
     ("statistics_filter", "alpha_burst_reconstructed"),
     [
-        ({"filter_kind": "highpass", "filter_cutoff": 80.0, "filter_order": 4}, False),
+        ({"filter_kind": "highpass", "filter_freq": 80.0, "filter_order": 4}, False),
         ({"filter_kind": "asr"}, True),
     ],
 )

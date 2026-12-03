@@ -263,7 +263,7 @@ def test_calibrate_asr_highpass_statistics_filter_design() -> None:
     X = np.random.default_rng(0).standard_normal((6, int(60 * sfreq)))
     for kwargs, (order, corner) in [
         ({}, (2, 0.5)),
-        ({"filter_cutoff": 80.0, "filter_order": 4}, (4, 80.0)),
+        ({"filter_freq": 80.0, "filter_order": 4}, (4, 80.0)),
     ]:
         state, _ = calibrate_asr(X, sfreq, filter_kind="highpass", **kwargs)
         b, a = signal.butter(order, corner, btype="highpass", fs=sfreq)
@@ -274,8 +274,8 @@ def test_calibrate_asr_highpass_statistics_filter_design() -> None:
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"filter_kind": "asr", "filter_cutoff": 80.0},
-        {"filter_kind": "highpass", "filter_cutoff": 300.0},
+        {"filter_kind": "asr", "filter_freq": 80.0},
+        {"filter_kind": "highpass", "filter_freq": 300.0},
         {"filter_kind": "highpass", "filter_order": 0},
         {"filter_kind": "highpass", "filter_order": 2.5},
     ],
@@ -294,7 +294,7 @@ def test_calibrate_asr_rejects_inaccurate_highpass_design() -> None:
     from mne_denoise.asr import calibrate_asr
 
     X = np.random.default_rng(2).standard_normal((4, 50000))
-    with pytest.raises(ValueError, match="unstable"):
+    with pytest.raises(ValueError, match="transfer-function"):
         calibrate_asr(
-            X, 5000.0, filter_kind="highpass", filter_cutoff=0.1, filter_order=4
+            X, 5000.0, filter_kind="highpass", filter_freq=0.1, filter_order=4
         )
