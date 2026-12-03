@@ -328,3 +328,95 @@ def test_asr_warns_for_unfiltered_projected_input(synthetic_burst_data):
     messages = [str(warning.message) for warning in caught]
     assert any("highpass" in message for message in messages)
     assert any("projectors" in message for message in messages)
+
+
+def _muscle_and_alpha_bursts():
+    """Synthetic 16-channel recording with a strong alpha burst and a muscle burst.
+
+    Sensor noise plus a 10 Hz alpha source; between 8 and 10 s the alpha source
+    grows tenfold, and between 20 and 21 s a muscle source, broadband above
+    40 Hz and with its own field pattern, is added. Returns the clean
+    calibration recording, the test recording, the test recording without
+    the muscle burst, the muscle signal, and the two burst masks.
+    """
+    from scipy import signal
+
+    sfreq, n_channels = 600.0, 16
+    rng = np.random.default_rng(0)
+    alpha_pattern = rng.standard_normal(n_channels)
+    alpha_pattern /= np.linalg.norm(alpha_pattern)
+    muscle_pattern = rng.standard_normal(n_channels)
+    muscle_pattern /= np.linalg.norm(muscle_pattern)
+
+    def background(seconds):
+        t = np.arange(int(seconds * sfreq)) / sfreq
+        alpha = np.outer(alpha_pattern, 3.0 * np.sin(2 * np.pi * 10.0 * t))
+        return rng.standard_normal((n_channels, t.size)) + alpha, t
+
+    calibration, _ = background(60.0)
+    without_muscle, t = background(30.0)
+    alpha_burst = (t >= 8.0) & (t < 10.0)
+    muscle_burst = (t >= 20.0) & (t < 21.0)
+    without_muscle[:, alpha_burst] += np.outer(
+        alpha_pattern, 27.0 * np.sin(2 * np.pi * 10.0 * t[alpha_burst])
+    )
+    sos = signal.butter(8, 40.0, btype="highpass", fs=sfreq, output="sos")
+    muscle_source = signal.sosfiltfilt(sos, rng.standard_normal(t.size))
+    muscle = np.outer(muscle_pattern, 15.0 * muscle_source / muscle_source.std())
+    muscle[:, ~muscle_burst] = 0.0
+    recording = without_muscle + muscle
+    return (
+        sfreq,
+        calibration,
+        recording,
+        without_muscle,
+        muscle,
+        alpha_burst,
+        muscle_burst,
+    )
+
+
+@pytest.mark.parametrize(
+    ("statistics_filter", "alpha_burst_reconstructed"),
+    [
+        ({"filter_kind": "highpass", "filter_freq": 80.0, "filter_order": 4}, False),
+        ({"filter_kind": "asr"}, True),
+    ],
+)
+def test_asr_statistics_filter_decides_which_bursts_trigger_reconstruction(
+    statistics_filter, alpha_burst_reconstructed
+):
+    """An 80 Hz statistics high-pass leaves an alpha burst alone and still removes muscle.
+
+    The default ``"asr"`` weighting reconstructs a tenfold alpha burst; with an
+    80 Hz statistics high-pass only the muscle burst does. Reconstruction acts
+    on the unfiltered recording, so the muscle is also removed below 80 Hz.
+    """
+    from scipy import signal
+
+    sfreq, calibration, recording, without_muscle, muscle, alpha_burst, muscle_burst = (
+        _muscle_and_alpha_bursts()
+    )
+    asr = ASR(
+        sfreq=sfreq,
+        cutoff=20.0,
+        calibration="manual",
+        max_dims=0.25,
+        **statistics_filter,
+    ).fit(calibration)
+    cleaned, diagnostics = asr.transform(recording, return_diagnostics=True)
+    reconstructed = diagnostics["sample_mask"]
+
+    assert reconstructed[muscle_burst].all()
+    assert reconstructed[alpha_burst].any() == alpha_burst_reconstructed
+    if not alpha_burst_reconstructed:
+        np.testing.assert_array_equal(
+            cleaned[:, alpha_burst], recording[:, alpha_burst]
+        )
+
+    sos = signal.butter(4, (40.0, 70.0), btype="bandpass", fs=sfreq, output="sos")
+    residual = signal.sosfiltfilt(sos, cleaned - without_muscle, axis=1)[
+        :, muscle_burst
+    ]
+    muscle_below_80 = signal.sosfiltfilt(sos, muscle, axis=1)[:, muscle_burst]
+    assert np.var(residual) < 0.05 * np.var(muscle_below_80)

@@ -2,26 +2,82 @@
 
 from __future__ import annotations
 
+from numbers import Real
+
 import numpy as np
 from scipy import signal
 from scipy.linalg import toeplitz
 
 
+def _resolve_highpass_freq(sfreq: float, filter_freq: float | None) -> float:
+    """Resolve the corner frequency in Hz for ``filter_kind='highpass'``."""
+    return min(0.5, sfreq * 0.1) if filter_freq is None else float(filter_freq)
+
+
 def _design_statistics_filter(
     sfreq: float,
     filter_kind: str,
+    filter_freq: float | None = None,
+    filter_order: int = 2,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Design the requested ASR statistics filter."""
+    if filter_kind != "highpass" and (filter_freq is not None or filter_order != 2):
+        raise ValueError(
+            "filter_freq and filter_order apply to filter_kind='highpass' only"
+        )
     if filter_kind == "none":
         return np.array([1.0]), np.array([1.0])
     if filter_kind not in ("asr", "highpass"):
         raise ValueError("filter_kind must be 'none', 'asr', or 'highpass'")
     if filter_kind == "asr":
         return _design_asr_filter(sfreq)
-    cutoff = min(0.5, sfreq * 0.1)
-    if cutoff >= sfreq / 2:
-        return np.array([1.0]), np.array([1.0])
-    return signal.butter(2, cutoff, btype="highpass", fs=sfreq)
+    if (
+        isinstance(filter_order, bool)
+        or not isinstance(filter_order, Real)
+        or not np.isfinite(filter_order)
+        or int(filter_order) != filter_order
+        or filter_order < 1
+    ):
+        raise ValueError("filter_order must be a positive integer")
+    order = int(filter_order)
+    if filter_freq is not None and (
+        isinstance(filter_freq, bool) or not isinstance(filter_freq, Real)
+    ):
+        raise ValueError("filter_freq must be a real number")
+    cutoff = _resolve_highpass_freq(sfreq, filter_freq)
+    if filter_freq is None:
+        if cutoff >= sfreq / 2:
+            return np.array([1.0]), np.array([1.0])
+    elif not np.isfinite(cutoff) or not 0 < cutoff < sfreq / 2:
+        raise ValueError(
+            "filter_freq must lie strictly between 0 Hz and the Nyquist "
+            "frequency (sfreq / 2)"
+        )
+    b, a = signal.butter(order, cutoff, btype="highpass", fs=sfreq)
+    _, p_exact, _ = signal.butter(
+        order, cutoff, btype="highpass", fs=sfreq, output="zpk"
+    )
+    # Rounding in (b, a) form moves poles near the unit circle; reject designs
+    # whose poles move by 1 % or more of their distance to the circle.
+    if not np.all(np.isfinite(b)) or not np.all(np.isfinite(a)):
+        inaccurate = True
+    else:
+        roots = np.roots(a)
+        inaccurate = (
+            roots.size != p_exact.size
+            or bool(np.any(np.abs(roots) >= 1.0))
+            or any(
+                float(np.min(np.abs(roots - p))) >= 1e-2 * (1.0 - abs(p))
+                for p in p_exact
+            )
+        )
+    if inaccurate:
+        raise ValueError(
+            f"The order-{order} Butterworth high-pass at {cutoff:g} Hz with "
+            f"sfreq={sfreq:g} Hz cannot be applied accurately in transfer-function "
+            "(b, a) form; lower filter_order or raise filter_freq."
+        )
+    return b, a
 
 
 def _apply_statistics_filter(
@@ -151,7 +207,7 @@ def _yulewalk(
 
 
 def _design_asr_filter(sfreq: float) -> tuple[np.ndarray, np.ndarray]:
-    """Design the original ASR inverse-EEG pre-emphasis filter."""
+    """Design the spectral weighting filter of clean_rawdata ``asr_calibrate.m``."""
     if sfreq <= 0:
         raise ValueError("sfreq must be positive for the ASR statistics filter")
     freq_hz = np.array(

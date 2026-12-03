@@ -1,0 +1,3 @@
+Added ``filter_freq`` and ``filter_order`` to ``ASR`` and ``calibrate_asr`` to set the corner frequency (Hz) and
+order of the Butterworth statistics filter used with ``filter_kind="highpass"``, so that detection depends mostly on
+power above the corner, for example above 80 Hz to target muscle in MEG.

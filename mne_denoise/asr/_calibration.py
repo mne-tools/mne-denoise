@@ -10,7 +10,11 @@ from .._logging import logger, verbose
 from ..progress import _emit_progress, _ProgressCallback, _validate_callback
 from ._covariance import _aggregate_block_covariances
 from ._distribution import fit_rms_distribution
-from ._filters import _design_statistics_filter, _lfilter_channels
+from ._filters import (
+    _design_statistics_filter,
+    _lfilter_channels,
+    _resolve_highpass_freq,
+)
 from ._spd import (
     _regularize_spd,
     _riemannian_nonlinear_eigenspace,
@@ -49,6 +53,8 @@ def calibrate_asr(
     cov_estimator: str = "geometric_median",
     regularization: float = 1e-8,
     filter_kind: str = "none",
+    filter_freq: float | None = None,
+    filter_order: int = 2,
     method: str = "standard",
     max_mem_mb: int | None = 512,
     callback=None,
@@ -90,6 +96,13 @@ def calibrate_asr(
         Relative SPD eigenvalue floor.
     filter_kind : {"none", "asr", "highpass"}, default="none"
         Statistics-only filter.
+    filter_freq : float or None, default=None
+        Corner frequency in Hz of the ``"highpass"`` statistics filter. None
+        uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
+    filter_order : int, default=2
+        Butterworth order of the ``"highpass"`` statistics filter. Only valid
+        with ``filter_kind="highpass"``. An order that cannot be applied
+        accurately at the requested corner and ``sfreq`` raises ``ValueError``.
     method : {"standard", "riemannian", "riemannian_windowed"}, default="standard"
         Covariance backend.
     max_mem_mb : int or None, default=512
@@ -167,7 +180,9 @@ def calibrate_asr(
         clean_sample_mask = np.ones(n_times, dtype=bool)
         X_calibration = X
 
-    filter_b, filter_a = _design_statistics_filter(sfreq, filter_kind)
+    filter_b, filter_a = _design_statistics_filter(
+        sfreq, filter_kind, filter_freq, filter_order
+    )
     X_clean, filter_zi = _lfilter_channels(X_calibration, filter_b, filter_a)
     riemannian_info: dict[str, Any] = {}
     # Both Riemannian variants aggregate block covariances with Riemannian primitives
@@ -248,6 +263,12 @@ def calibrate_asr(
         "cov_condition": float(np.linalg.cond(C)),
         "covariance_geometry": method,
         "filter_kind": filter_kind,
+        "filter_freq": (
+            _resolve_highpass_freq(sfreq, filter_freq)
+            if filter_kind == "highpass"
+            else None
+        ),
+        "filter_order": int(filter_order) if filter_kind == "highpass" else None,
     }
     diagnostics.update(memory_info)
     diagnostics.update(riemannian_info)

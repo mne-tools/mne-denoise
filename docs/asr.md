@@ -27,6 +27,12 @@ state, `transform` applies it without mutating the input, and
 - `cutoff` is a multiplier in the calibrated component space. Lower values
   generally reconstruct more components, but its effect depends on calibration
   and processing settings.
+- `filter_kind` sets the statistics filter, applied only to the copy of the
+  data on which ASR computes its statistics. The default `"asr"` filter, from
+  clean_rawdata `asr_calibrate.m`, is less sensitive at alpha and beta and more
+  sensitive at delta (blinks) and gamma (muscle). `filter_freq` and
+  `filter_order` (mne-denoise extensions) set the corner and order of
+  `"highpass"`. Flagged components are removed at all frequencies.
 - `method="standard"` is the default. `"riemannian_windowed"` uses the
   windowed Riemannian backend; `"riemannian"` requires
   `experimental=True` {footcite:p}`blum2019_riemannian_asr`.
