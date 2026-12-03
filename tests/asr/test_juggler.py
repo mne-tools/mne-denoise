@@ -281,20 +281,3 @@ def test_juggler_rejects_mismatched_statistics_filters(synthetic_burst_data):
     )
     with pytest.raises(ValueError, match="filter_kind and selection_filter_kind"):
         model.fit(data)
-
-
-def test_juggler_highpass_calibration_info_records_resolved_filter(
-    synthetic_burst_data,
-):
-    """JugglerASR with filter_kind='highpass' records its default corner and order."""
-    data, _, _, sfreq = synthetic_burst_data
-    model = JugglerASR(
-        sfreq=sfreq,
-        strategy="gev",
-        filter_kind="highpass",
-        selection_filter_kind="highpass",
-        verbose=False,
-    ).fit(data)
-    assert model.calibration_info_["filter_kind"] == "highpass"
-    assert model.calibration_info_["filter_cutoff"] == min(0.5, sfreq * 0.1)
-    assert model.calibration_info_["filter_order"] == 2

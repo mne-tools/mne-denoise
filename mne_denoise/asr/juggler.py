@@ -12,11 +12,7 @@ from .._data import extract_data_from_mne
 from .._logging import logger, verbose
 from ..progress import _validate_callback
 from ._calibration import calibrate_asr
-from ._filters import (
-    _design_statistics_filter,
-    _lfilter_channels,
-    _resolve_highpass_cutoff,
-)
+from ._filters import _design_statistics_filter, _lfilter_channels
 from ._validation import (
     _validate_array_2d,
     _validate_backend_params,
@@ -463,9 +459,6 @@ class JugglerASR(ASR):
         state.filter_zi = np.asarray(reference_info["selection_filter_zi"]).copy()
         cal_info.update(reference_info)
         cal_info["filter_kind"] = self.filter_kind
-        if self.filter_kind == "highpass":
-            cal_info["filter_cutoff"] = _resolve_highpass_cutoff(sfreq, None)
-            cal_info["filter_order"] = 2
         cal_info["calibration_input_filtering"] = "continuous_before_selection"
         cal_info["clean_window_mask"] = np.array([], dtype=bool)
         cal_info["clean_window_scores"] = np.empty(

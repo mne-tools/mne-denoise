@@ -87,21 +87,11 @@ class ASR(BaseEstimator, TransformerMixin):
     filter_kind : {"none", "asr", "highpass"}, default="asr"
         Filter used for statistics; reconstructed output uses the original data.
     filter_cutoff : float or None, default=None
-        Corner frequency in Hz of the ``"highpass"`` statistics filter; None
-        keeps ``min(0.5, 0.1 * sfreq)``. Only valid with
-        ``filter_kind="highpass"``. The filter shapes only what ASR measures:
-        the calibration model and the per-window decision to reconstruct. A
-        flagged component is removed from the unfiltered data at all
-        frequencies, including those below the corner. A high corner, for
-        example 80 Hz so that muscle rather than alpha or evoked power
-        triggers reconstruction in MEG, is a user choice and not a setting
-        validated in the ASR literature; check what it removes below the
-        corner on your own data.
+        Corner frequency in Hz of the ``"highpass"`` statistics filter. None
+        uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
     filter_order : int, default=2
         Butterworth order of the ``"highpass"`` statistics filter. Only valid
-        with ``filter_kind="highpass"``. The filter attenuates gradually below
-        the corner: a 4th-order filter at 80 Hz still passes 60 Hz at about
-        -10 to -11 dB, depending on ``sfreq``.
+        with ``filter_kind="highpass"``.
     window_criterion : float, int, or None, default=None
         Optional final retained-sample criterion.
     window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)
@@ -139,6 +129,11 @@ class ASR(BaseEstimator, TransformerMixin):
     metadata. Transformations do not mutate their input. Real applications should
     calibrate on representative clean data; the synthetic example only illustrates
     the estimator lifecycle :footcite:p:`kothe_jung2016_asr,chang2018_asr,chang2020_asr`.
+
+    The statistics filter only decides which windows are reconstructed; flagged
+    components are removed from the unfiltered data at all frequencies. High-pass
+    corners far above 0.5 Hz, such as 80 Hz, are not validated in the ASR
+    literature.
 
     References
     ----------

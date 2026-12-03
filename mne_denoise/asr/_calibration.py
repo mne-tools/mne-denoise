@@ -97,11 +97,8 @@ def calibrate_asr(
     filter_kind : {"none", "asr", "highpass"}, default="none"
         Statistics-only filter.
     filter_cutoff : float or None, default=None
-        Corner frequency in Hz of the ``"highpass"`` statistics filter; None
-        keeps ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
-        The calibration model is estimated from the filtered data; see
-        :class:`~mne_denoise.asr.ASR` for what a high corner does and does not
-        change.
+        Corner frequency in Hz of the ``"highpass"`` statistics filter. None
+        uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
     filter_order : int, default=2
         Butterworth order of the ``"highpass"`` statistics filter. Only valid
         with ``filter_kind="highpass"``.

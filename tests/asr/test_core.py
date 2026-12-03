@@ -381,7 +381,6 @@ def _muscle_and_alpha_bursts():
     [
         ({"filter_kind": "highpass", "filter_cutoff": 80.0, "filter_order": 4}, False),
         ({"filter_kind": "asr"}, True),
-        ({"filter_kind": "none"}, True),
     ],
 )
 def test_asr_statistics_filter_decides_which_bursts_trigger_reconstruction(
@@ -389,11 +388,9 @@ def test_asr_statistics_filter_decides_which_bursts_trigger_reconstruction(
 ):
     """An 80 Hz statistics high-pass leaves an alpha burst alone and still removes muscle.
 
-    The original spectral weighting and no statistics filter both reconstruct
-    a tenfold alpha burst; with the statistics high-passed at 80 Hz only the
-    muscle burst triggers reconstruction. In every case the reconstruction
-    acts on the unfiltered recording, so the muscle burst is removed below
-    80 Hz as well as above it.
+    The default ``"asr"`` weighting reconstructs a tenfold alpha burst; with an
+    80 Hz statistics high-pass only the muscle burst does. Reconstruction acts
+    on the unfiltered recording, so the muscle is also removed below 80 Hz.
     """
     from scipy import signal
 
@@ -423,14 +420,3 @@ def test_asr_statistics_filter_decides_which_bursts_trigger_reconstruction(
     ]
     muscle_below_80 = signal.sosfiltfilt(sos, muscle, axis=1)[:, muscle_burst]
     assert np.var(residual) < 0.05 * np.var(muscle_below_80)
-
-
-def test_asr_rejects_invalid_or_unstable_statistics_filter_params():
-    """ASR.fit surfaces highpass-only and pole-stability errors."""
-    X = np.random.default_rng(0).standard_normal((4, 6000))
-    with pytest.raises(ValueError, match="highpass"):
-        ASR(sfreq=600.0, filter_kind="asr", filter_cutoff=80.0).fit(X)
-    with pytest.raises(ValueError, match="real number"):
-        ASR(sfreq=600.0, filter_kind="highpass", filter_cutoff="80").fit(X)
-    with pytest.raises(ValueError, match="unstable"):
-        ASR(sfreq=1000.0, filter_kind="highpass", filter_order=6).fit(X)

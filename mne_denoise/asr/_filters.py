@@ -20,12 +20,7 @@ def _design_statistics_filter(
     filter_cutoff: float | None = None,
     filter_order: int = 2,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Design the requested ASR statistics filter.
-
-    ``filter_cutoff`` and ``filter_order`` apply to ``filter_kind="highpass"``
-    only; with ``filter_cutoff=None`` the high-pass keeps its default corner of
-    ``min(0.5, 0.1 * sfreq)`` Hz.
-    """
+    """Design the requested ASR statistics filter."""
     if filter_kind != "highpass" and (filter_cutoff is not None or filter_order != 2):
         raise ValueError(
             "filter_cutoff and filter_order apply to filter_kind='highpass' only"
