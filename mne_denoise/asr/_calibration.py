@@ -261,8 +261,12 @@ def calibrate_asr(
         "cov_condition": float(np.linalg.cond(C)),
         "covariance_geometry": method,
         "filter_kind": filter_kind,
-        "filter_cutoff": filter_cutoff,
-        "filter_order": filter_order,
+        "filter_cutoff": (
+            (min(0.5, sfreq * 0.1) if filter_cutoff is None else float(filter_cutoff))
+            if filter_kind == "highpass"
+            else None
+        ),
+        "filter_order": int(filter_order) if filter_kind == "highpass" else None,
     }
     diagnostics.update(memory_info)
     diagnostics.update(riemannian_info)

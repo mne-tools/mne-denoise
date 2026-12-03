@@ -272,10 +272,16 @@ def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_
     np.testing.assert_allclose(state.filter_a, a)
     assert info["filter_cutoff"] == 80.0 and info["filter_order"] == 4
 
-    default, _ = calibrate_asr(X, sfreq, filter_kind="highpass")
+    default, default_info = calibrate_asr(
+        X, sfreq, filter_kind="highpass", filter_order=2.0
+    )
     b, a = signal.butter(2, 0.5, btype="highpass", fs=sfreq)
     np.testing.assert_allclose(default.filter_b, b)
     np.testing.assert_allclose(default.filter_a, a)
+    assert default_info["filter_cutoff"] == 0.5
+    assert default_info["filter_order"] == 2 and isinstance(
+        default_info["filter_order"], int
+    )
 
 
 @pytest.mark.parametrize(
@@ -283,10 +289,17 @@ def test_calibrate_asr_highpass_statistics_filter_uses_the_requested_corner_and_
     [
         {"filter_kind": "none", "filter_cutoff": 80.0},
         {"filter_kind": "asr", "filter_order": 4},
+        {"filter_kind": "asr", "filter_order": True},
         {"filter_kind": "highpass", "filter_cutoff": 400.0},
+        {"filter_kind": "highpass", "filter_cutoff": True},
+        {"filter_kind": "highpass", "filter_cutoff": np.nan},
+        {"filter_kind": "highpass", "filter_cutoff": np.inf},
+        {"filter_kind": "highpass", "filter_cutoff": "80"},
         {"filter_kind": "highpass", "filter_order": 0},
         {"filter_kind": "highpass", "filter_order": True},
         {"filter_kind": "highpass", "filter_order": 2.5},
+        {"filter_kind": "highpass", "filter_order": None},
+        {"filter_kind": "highpass", "filter_order": "2"},
     ],
 )
 def test_calibrate_asr_rejects_highpass_settings_it_cannot_use(kwargs) -> None:
@@ -296,3 +309,12 @@ def test_calibrate_asr_rejects_highpass_settings_it_cannot_use(kwargs) -> None:
     X = np.random.default_rng(1).standard_normal((4, 6000))
     with pytest.raises(ValueError):
         calibrate_asr(X, 600.0, **kwargs)
+
+
+def test_calibrate_asr_rejects_numerically_unstable_highpass_filter() -> None:
+    """High-order transfer-function high-pass designs with poles >= 1 raise ValueError."""
+    from mne_denoise.asr import calibrate_asr
+
+    X = np.random.default_rng(2).standard_normal((4, 6000))
+    with pytest.raises(ValueError, match="unstable"):
+        calibrate_asr(X, 1000.0, filter_kind="highpass", filter_order=6)

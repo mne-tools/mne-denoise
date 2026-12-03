@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from numbers import Real
+
 import numpy as np
 from scipy import signal
 from scipy.linalg import toeplitz
@@ -19,7 +21,9 @@ def _design_statistics_filter(
     only; with ``filter_cutoff=None`` the high-pass keeps its default corner of
     ``min(0.5, 0.1 * sfreq)`` Hz.
     """
-    if filter_kind != "highpass" and (filter_cutoff is not None or filter_order != 2):
+    if filter_kind != "highpass" and (
+        filter_cutoff is not None or isinstance(filter_order, bool) or filter_order != 2
+    ):
         raise ValueError(
             "filter_cutoff and filter_order apply to filter_kind='highpass' only"
         )
@@ -31,22 +35,40 @@ def _design_statistics_filter(
         return _design_asr_filter(sfreq)
     if (
         isinstance(filter_order, bool)
+        or not isinstance(filter_order, Real)
         or not np.isfinite(filter_order)
         or int(filter_order) != filter_order
         or filter_order < 1
     ):
         raise ValueError("filter_order must be a positive integer")
+    order = int(filter_order)
     if filter_cutoff is None:
         cutoff = min(0.5, sfreq * 0.1)
         if cutoff >= sfreq / 2:
             return np.array([1.0]), np.array([1.0])
     else:
-        cutoff = float(filter_cutoff)
-        if not 0 < cutoff < sfreq / 2:
+        if isinstance(filter_cutoff, bool) or not isinstance(filter_cutoff, Real):
             raise ValueError(
                 "filter_cutoff must lie between 0 and the Nyquist frequency"
             )
-    return signal.butter(int(filter_order), cutoff, btype="highpass", fs=sfreq)
+        cutoff = float(filter_cutoff)
+        if not np.isfinite(cutoff) or not 0 < cutoff < sfreq / 2:
+            raise ValueError(
+                "filter_cutoff must lie between 0 and the Nyquist frequency"
+            )
+    b, a = signal.butter(order, cutoff, btype="highpass", fs=sfreq)
+    if (
+        not np.all(np.isfinite(b))
+        or not np.all(np.isfinite(a))
+        or np.any(np.abs(np.roots(a)) >= 1.0)
+    ):
+        raise ValueError(
+            f"High-pass Butterworth statistics filter (order={order}, "
+            f"cutoff={cutoff:g} Hz at sfreq={sfreq:g} Hz) is numerically "
+            "unstable in transfer-function form; lower filter_order or raise "
+            "filter_cutoff."
+        )
+    return b, a
 
 
 def _apply_statistics_filter(
