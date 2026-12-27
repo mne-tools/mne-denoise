@@ -114,8 +114,13 @@ def _iterative_dss_one(
     random_state: int | np.random.Generator | None,
     callback: _ProgressCallback | None,
     component: int | None,
+    previous: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, int, bool]:
-    """Run one fixed-point DSS solve with validated progress state."""
+    """Run one fixed-point DSS solve with validated progress state.
+
+    ``previous`` holds the orthonormal filters already extracted by deflation, shape
+    (n_previous, n_features). The filter is kept orthogonal to them at every update.
+    """
     n_components, n_times = X_whitened.shape
 
     # Initialize RNG (handle both int and Generator)
@@ -129,6 +134,9 @@ def _iterative_dss_one(
         w = w_init.copy()
     else:
         w = rng.standard_normal(n_components)
+
+    if previous is not None:
+        w = w - previous.T @ (previous @ w)
 
     # Normalize
     norm = np.linalg.norm(w)
@@ -170,6 +178,11 @@ def _iterative_dss_one(
         # FastICA Newton: beta = -E[f'(s)]
         gradient_part = X_whitened @ source_denoised / n_times
         w_new = gradient_part + step_beta * w
+
+        # The gradient has no part along the earlier filters, because their sources
+        # were removed from the data, but beta * w keeps the part w already has.
+        if previous is not None:
+            w_new = w_new - previous.T @ (previous @ w_new)
 
         # Step 5: Normalize
         norm = np.linalg.norm(w_new)
@@ -444,6 +457,7 @@ def _iterative_dss_deflation(
             random_state=rng,
             callback=callback,
             component=i + 1,
+            previous=W[:i] if i > 0 else None,
         )
 
         status = "converged" if converged else "max_iter"

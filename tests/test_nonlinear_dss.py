@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from mne_denoise.dss import iterative_dss
+from mne_denoise.dss import beta_tanh, iterative_dss
 from mne_denoise.dss.denoisers import KurtosisDenoiser, VarianceMaskDenoiser
 from mne_denoise.dss.nonlinear import iterative_dss_one
 
@@ -192,6 +192,29 @@ def test_iterative_dss_extracts_and_orders_known_sources():
     scores = np.mean(extracted * np.tanh(extracted), axis=1)
     assert scores[0] > scores[1]
     assert_allclose(conv[:, 1], 1.0)
+
+
+@pytest.mark.parametrize("method", ["deflation", "symmetric"])
+def test_iterative_dss_with_beta_recovers_every_source(method):
+    """With the FastICA step, no component falls back onto an earlier one."""
+    rng = np.random.default_rng(0)
+    sources = rng.laplace(size=(6, 20000))
+    data = rng.standard_normal((6, 6)) @ sources
+
+    _, found, _, info = iterative_dss(
+        data,
+        np.tanh,
+        6,
+        method=method,
+        beta=beta_tanh,
+        max_iter=500,
+        random_state=0,
+    )
+
+    match = np.abs(np.corrcoef(found, sources)[:6, 6:])
+    assert info[:, 1].all()
+    assert sorted(match.argmax(axis=1)) == list(range(6))
+    assert match.max(axis=1).min() > 0.99
 
 
 # =============================================================================
