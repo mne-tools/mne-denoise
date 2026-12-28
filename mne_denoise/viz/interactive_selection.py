@@ -316,8 +316,9 @@ def _prepare_selection_state(estimator: Any, data: Any) -> _SelectionState:
                 UserWarning,
                 stacklevel=3,
             )
-        _, residual = estimator._get_smooth_residual(continuous, warn=False)
-        sources = filters @ residual
+        # The same steps as in transform: epochs are smoothed one by one
+        estimator._check_data(extracted)
+        sources = estimator._artifact_sources(estimator._join_epochs(extracted))
         if int(estimator.n_removed_) != patterns.shape[1]:
             raise ValueError(
                 "ZapLine's n_removed_ does not match its fitted component matrices."

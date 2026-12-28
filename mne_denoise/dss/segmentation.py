@@ -71,6 +71,12 @@ class CovarianceSegmenter:
         """
         n_channels, n_times = data.shape
 
+        n_win = int(self.cov_win_len * self.sfreq)
+        if n_win < 1:
+            raise ValueError("cov_win_len must cover at least one sample")
+        if n_win > n_times:
+            return [(0, n_times)]
+
         # Optional bandpass filter to focus analysis
         if self.bandpass is not None:
             f_low, f_high = self.bandpass
@@ -80,10 +86,6 @@ class CovarianceSegmenter:
             data_filt = data
 
         # Compute sliding-window covariance series
-        n_win = int(self.cov_win_len * self.sfreq)
-        if n_win > n_times:
-            return [(0, n_times)]
-
         n_steps = n_times // n_win
 
         covs = []
@@ -178,6 +180,11 @@ class FixedWindowSegmenter:
         """
         n_times = data.shape[1]
         win_samples = int(self.window_len * self.sfreq)
+        if win_samples < 1:
+            raise ValueError(
+                f"window_len={self.window_len} s is shorter than one sample at "
+                f"{self.sfreq} Hz."
+            )
 
         if win_samples >= n_times:
             return [(0, n_times)]

@@ -581,8 +581,8 @@ class DSS(BaseEstimator, TransformerMixin):
             raise RuntimeError("DSS not fitted. Call fit() first.")
 
         n_select = self._effective_n_select()
-        if isinstance(n_select, int):
-            return min(n_select, len(self.eigenvalues_))
+        if isinstance(n_select, int | np.integer):
+            return min(int(n_select), len(self.eigenvalues_))
 
         threshold = threshold if threshold is not None else self.selection_threshold
 
@@ -763,8 +763,8 @@ class DSS(BaseEstimator, TransformerMixin):
 
         # Use rank if provided (compute from covariance if not)
         rank = None
-        if self.rank is not None and isinstance(self.rank, int):
-            rank = self.rank
+        if isinstance(self.rank, int | np.integer):
+            rank = int(self.rank)
             # If rank is a dict (MNE style), ignore for numpy
 
         self.filters_, self.patterns_, self.eigenvalues_ = compute_dss(
@@ -824,7 +824,7 @@ class DSS(BaseEstimator, TransformerMixin):
         baseline_cov = compute_covariance(data_w, method=method, weights=weights, **kws)
         biased_cov = compute_covariance(biased_w, method=method, weights=weights, **kws)
 
-        rank = self.rank if isinstance(self.rank, int) else None
+        rank = int(self.rank) if isinstance(self.rank, int | np.integer) else None
         filters_w, patterns_w, self.eigenvalues_ = compute_dss(
             baseline_cov,
             biased_cov,
@@ -1352,7 +1352,7 @@ class DSS(BaseEstimator, TransformerMixin):
             max_prop_remove=None,
             min_select=0,
             # A dict rank is an MNE-object concept; segments are plain arrays.
-            rank=self.rank if isinstance(self.rank, int | type(None)) else None,
+            rank=self.rank if isinstance(self.rank, int | np.integer) else None,
             # The adaptive parent owns the aggregate report; segment clones
             # are numerical helpers and must not emit duplicate DSS INFO.
             verbose="WARNING",

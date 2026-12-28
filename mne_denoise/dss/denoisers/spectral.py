@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import signal
-from scipy.fft import fft, ifft
 
 from ..._filtering import design_butter_sos
+from ..._validation import check_positive_integer, check_positive_real
 from .base import LinearDenoiser
 
 
@@ -90,7 +90,7 @@ class LineNoiseBias(LinearDenoiser):
     sfreq : float
         Sampling frequency in Hz.
     method : {"fft", "iir"}, default="fft"
-        Use exact FFT-bin selection or a narrow IIR bandpass.
+        Project blocks of data on the line frequencies, or use a narrow IIR bandpass.
     n_harmonics : int or None, default=None
         Number of harmonics in FFT mode; ``None`` includes valid harmonics below
         Nyquist.
@@ -98,19 +98,28 @@ class LineNoiseBias(LinearDenoiser):
         IIR bandpass width in Hz.
     order : int, default=4
         IIR bandpass order.
-    nfft : int, default=1024
-        FFT block length.
+    nfft : int or None, default=None
+        Block length in samples; ``None`` uses blocks of 2 s. Longer blocks follow
+        changes in the strength of the line less well, and shorter blocks also
+        contain brain activity at frequencies near the line.
     overlap : float, default=0.5
-        Accepted for API compatibility; the current FFT implementation does not
-        use this value.
+        Overlap of consecutive blocks as a fraction of ``nfft``, from 0 to
+        below 1.
 
     Notes
     -----
-    FFT mode retains one rounded positive-frequency bin per harmonic and its
-    conjugate bin. It processes rectangular, non-overlapping blocks of length
-    ``nfft``; a trailing short block is zero-padded and truncated on output.
-    Three-dimensional channel-first input is processed epoch by epoch. IIR mode
-    uses :class:`BandpassBias` around the fundamental frequency.
+    FFT mode cuts the data into overlapping blocks of length ``nfft``, applies a
+    Hann window, keeps the Fourier coefficient at each harmonic, and adds the
+    blocks up again. Windowing and overlap follow NoiseTools (``nt_bias_fft``),
+    which sums the covariance over the blocks instead of adding up the blocks.
+    Without a window, strong activity away from the line leaks into the result.
+
+    The coefficients are those at the exact line frequencies. NoiseTools takes the
+    FFT bins closest to them, and loses part of the line when it lies between two
+    bins. DSS then mixes brain activity into the components of a strong line. The
+    first and last half block are attenuated, because their blocks reach beyond the
+    data. Three-dimensional channel-first input is processed epoch by epoch. IIR
+    mode uses :class:`BandpassBias` around the fundamental frequency.
     """
 
     def __init__(
@@ -122,9 +131,13 @@ class LineNoiseBias(LinearDenoiser):
         n_harmonics: int | None = None,
         bandwidth: float = 1.0,
         order: int = 4,
-        nfft: int = 1024,
+        nfft: int | None = None,
         overlap: float = 0.5,
     ) -> None:
+        check_positive_real(freq, name="freq")
+        check_positive_real(sfreq, name="sfreq")
+        if nfft is not None:
+            check_positive_integer(nfft, name="nfft")
         self.freq = freq
         self.sfreq = sfreq
         self.method = method
@@ -133,6 +146,7 @@ class LineNoiseBias(LinearDenoiser):
         self.order = order
         self.nfft = nfft
         self.overlap = overlap
+        self._matrices = None  # those of the last block length, for many epochs
 
         if method == "iir":
             low = freq - bandwidth / 2
@@ -153,8 +167,11 @@ class LineNoiseBias(LinearDenoiser):
                 [freq * (h + 1) for h in range(self.n_harmonics)]
             )
             self._harmonic_freqs = self._harmonic_freqs[self._harmonic_freqs < nyquist]
+            self.n_harmonics = len(self._harmonic_freqs)
         else:
             raise ValueError(f"Unknown method '{method}', must be 'fft' or 'iir'.")
+        if not 0 <= overlap < 1:
+            raise ValueError(f"overlap must be from 0 to below 1, got {overlap}.")
 
     def apply(self, data: np.ndarray) -> np.ndarray:
         """Apply the configured line-frequency bias.
@@ -179,7 +196,7 @@ class LineNoiseBias(LinearDenoiser):
         """Apply FFT-based harmonic bias."""
         if data.ndim == 3:
             n_channels, n_times, n_epochs = data.shape
-            biased = np.zeros_like(data)
+            biased = np.zeros(data.shape)
             for ep in range(n_epochs):
                 biased[:, :, ep] = self._apply_fft_2d(data[:, :, ep])
             return biased
@@ -188,46 +205,39 @@ class LineNoiseBias(LinearDenoiser):
         else:
             raise ValueError(f"Data must be 2D or 3D, got {data.ndim}D")
 
-    def _get_target_indices(self, nfft: int) -> list:
-        """Return positive and conjugate FFT-bin indices for the harmonics."""
-        target_indices = []
-
-        for f in self._harmonic_freqs:
-            # Positive-frequency bin: round(f / sfreq * nfft)
-            idx = int(round(f / self.sfreq * nfft))
-            if 0 <= idx < nfft and idx not in target_indices:
-                target_indices.append(idx)
-
-            # Negative-frequency (conjugate symmetric) bin
-            idx_neg = nfft - idx
-            if 0 <= idx_neg < nfft and idx_neg not in target_indices:
-                target_indices.append(idx_neg)
-
-        return target_indices
+    def _projection(self, nfft: int) -> tuple[np.ndarray, np.ndarray]:
+        """Return the matrices from a block to its harmonics and back."""
+        if self._matrices is None or len(self._matrices[0]) != nfft:
+            window = signal.get_window("hann", nfft)
+            phase = 2 * np.pi * np.outer(self._harmonic_freqs, np.arange(nfft))
+            phase /= self.sfreq
+            waves = np.stack([np.cos(phase), np.sin(phase)], axis=1)
+            # Weighted least squares per harmonic. Sine and cosine are orthogonal
+            # within a block, except close to the Nyquist frequency.
+            gram = (waves * window) @ waves.transpose(0, 2, 1)
+            synthesis = np.linalg.pinv(gram, rcond=1e-6, hermitian=True) @ waves
+            self._matrices = (
+                (waves * window).reshape(-1, nfft).T,
+                synthesis.reshape(-1, nfft),
+            )
+        return self._matrices
 
     def _apply_fft_2d(self, data: np.ndarray) -> np.ndarray:
-        """Apply the FFT bias to non-overlapping rectangular blocks."""
-        n_channels, n_times = data.shape
+        """Keep the harmonics of overlapping Hann-windowed blocks."""
+        n_times = data.shape[1]
+        nfft = int(round(2 * self.sfreq)) if self.nfft is None else self.nfft
+        nfft = min(int(nfft), n_times)
+        step = max(1, int(round(nfft * (1 - self.overlap))))
+        analysis, synthesis = self._projection(nfft)
 
-        # Use data length or nfft, whichever is smaller
-        actual_nfft = min(self.nfft, n_times)
-        target_indices = self._get_target_indices(actual_nfft)
-
-        biased = np.zeros_like(data)
-        pos = 0
-
-        while pos < n_times:
-            end = min(pos + actual_nfft, n_times)
-            block_len = end - pos
-
-            # FFT (zero-pads short blocks automatically)
-            X = fft(data[:, pos:end], n=actual_nfft, axis=1)
-            X_bias = np.zeros_like(X)
-            for idx in target_indices:
-                X_bias[:, idx] = X[:, idx]
-            y = np.real(ifft(X_bias, axis=1))
-
-            biased[:, pos:end] = y[:, :block_len]
-            pos = end
-
+        # Blocks reach beyond both ends, so that the first and last samples are not
+        # covered by fewer blocks than the others.
+        biased = np.zeros(data.shape)
+        n_blocks = np.zeros(n_times)
+        for start in range(step - nfft, n_times, step):
+            inside = slice(max(start, 0), min(start + nfft, n_times))
+            part = slice(inside.start - start, inside.stop - start)
+            biased[:, inside] += (data[:, inside] @ analysis[part]) @ synthesis[:, part]
+            n_blocks[inside] += 1
+        biased /= n_blocks
         return biased

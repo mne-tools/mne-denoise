@@ -154,6 +154,24 @@ def test_selector_iterative_dss_supports_public_selection_output():
     assert selector.apply().shape == data.shape
 
 
+@pytest.mark.parametrize("line_bandwidth", [None, 1.0])
+def test_zapline_preview_equals_transform_for_every_layout(line_bandwidth):
+    """The preview treats epochs like transform, whatever was fitted before."""
+    rng = np.random.default_rng(0)
+    sfreq = 250.0
+    line = np.sin(2 * np.pi * 50.0 * np.arange(15000) / sfreq)
+    data = rng.standard_normal((6, 15000)).cumsum(axis=1) / 10
+    data += np.outer(rng.standard_normal(6), 3 * line)
+    epochs = data.reshape(6, 100, 150).transpose(1, 0, 2)
+    for fitted, shown in ((data, data), (data, epochs), (epochs, data[:, :2000])):
+        model = ZapLine(
+            sfreq=sfreq, line_freq=50.0, n_select=2, line_bandwidth=line_bandwidth
+        ).fit(fitted)
+        selector = plot_component_selector(model, shown, show=False)
+        np.testing.assert_allclose(selector.apply(), model.transform(shown), atol=1e-9)
+        plt.close("all")
+
+
 def test_selector_zapline_starts_with_removed_components_and_can_restore(
     fitted_zapline, zapline_data
 ):

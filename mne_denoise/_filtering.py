@@ -28,9 +28,12 @@ def line_band_mask(
     A frequency whose band is narrower than the frequency resolution, and so
     holds no bin, gets its nearest bin instead.
     """
-    freqs = np.atleast_1d(freqs)
-    bins = fft_freqs[:, np.newaxis]
-    band = (bins >= freqs - half_width) & (bins <= freqs + half_width)
-    for column in np.flatnonzero(~band.any(axis=0)):
-        band[np.argmin(np.abs(fft_freqs - freqs[column])), column] = True
-    return band.any(axis=1)
+    band = np.zeros(len(fft_freqs), dtype=bool)
+    for freq in np.unique(freqs):
+        first = np.searchsorted(fft_freqs, freq - half_width, side="left")
+        last = np.searchsorted(fft_freqs, freq + half_width, side="right")
+        if first == last:
+            first = np.argmin(np.abs(fft_freqs - freq))
+            last = first + 1
+        band[first:last] = True
+    return band

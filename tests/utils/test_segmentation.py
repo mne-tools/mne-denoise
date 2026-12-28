@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from mne_denoise.dss.segmentation import CovarianceSegmenter, FixedWindowSegmenter
 
@@ -101,3 +102,19 @@ def test_covariance_segmenter_prominence_controls_split_count():
     lenient = CovarianceSegmenter(sfreq=sfreq, min_chunk_len=10.0, prominence=0.25)
     strict = CovarianceSegmenter(sfreq=sfreq, min_chunk_len=10.0, prominence=3.0)
     assert len(lenient.segment(data)) > len(strict.segment(data))
+
+
+def test_segmenters_handle_windows_and_data_of_extreme_length():
+    """A window below one sample is an error; data below one window stay whole."""
+    data = np.random.default_rng(0).standard_normal((2, 5))
+    with pytest.raises(ValueError, match="sample"):
+        FixedWindowSegmenter(200.0, 0.001).segment(data)
+    segmenter = CovarianceSegmenter(sfreq=200.0, bandpass=(47.0, 53.0))
+    assert segmenter.segment(data) == [(0, 5)]
+
+
+def test_covariance_segmenter_rejects_windows_below_one_sample():
+    """A window without samples is an error instead of a division by zero."""
+    data = np.random.default_rng(0).standard_normal((2, 1000))
+    with pytest.raises(ValueError, match="cov_win_len"):
+        CovarianceSegmenter(sfreq=100.0, cov_win_len=0.001).segment(data)
