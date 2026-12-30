@@ -171,6 +171,11 @@ class FixedWindowSegmenter:
         list of tuple of int
             Half-open sample intervals.
 
+        Raises
+        ------
+        ValueError
+            If ``window_len`` is shorter than one sample at ``sfreq``.
+
         Notes
         -----
         The final window is merged into the previous window when it is shorter than
@@ -178,6 +183,11 @@ class FixedWindowSegmenter:
         """
         n_times = data.shape[1]
         win_samples = int(self.window_len * self.sfreq)
+        if win_samples < 1:
+            raise ValueError(
+                f"window_len={self.window_len} resolves to less than one sample "
+                f"at sfreq={self.sfreq}"
+            )
 
         if win_samples >= n_times:
             return [(0, n_times)]
