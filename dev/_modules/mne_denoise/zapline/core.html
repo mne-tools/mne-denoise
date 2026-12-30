@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.zapline.core &#8212; mne-denoise 0.0.4.dev18+g3a8dc20df documentation</title>
+    <title>mne_denoise.zapline.core &#8212; mne-denoise 0.0.4.dev19+g53cd6e84b documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=1a63ec36"></script>
+    <script src="../../../_static/documentation_options.js?v=ca9ed0a7"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev18+g3a8dc20df" />
+  <meta name="docsearch:version" content="0.0.4.dev19+g53cd6e84b" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -535,7 +535,8 @@
 <span class="sd">    adaptive_params : dict or None, default=None</span>
 <span class="sd">        Parameters for adaptive frequency detection and segment processing.</span>
 <span class="sd">    segmenter : object or None, default=None</span>
-<span class="sd">        Segmenter used in adaptive mode.</span>
+<span class="sd">        Segmenter used in adaptive mode. None uses a CovarianceSegmenter on the</span>
+<span class="sd">        band around each target frequency.</span>
 <span class="sd">    crossfade : float, default=0.0</span>
 <span class="sd">        Boundary crossfade duration in seconds in adaptive mode.</span>
 <span class="sd">    whiten : bool, default=False</span>
@@ -1228,10 +1229,11 @@
         <span class="k">try</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">freq_idx</span><span class="p">,</span> <span class="n">target_freq</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">all_freqs_to_process</span><span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_target_freq_</span> <span class="o">=</span> <span class="n">target_freq</span>
-                <span class="n">segmenter</span> <span class="o">=</span> <span class="n">CovarianceSegmenter</span><span class="p">(</span>
+                <span class="n">f_high</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">target_freq</span> <span class="o">+</span> <span class="mi">3</span><span class="p">,</span> <span class="mf">0.999</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">sfreq</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+                <span class="n">segmenter</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">segmenter</span> <span class="ow">or</span> <span class="n">CovarianceSegmenter</span><span class="p">(</span>
                     <span class="n">sfreq</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sfreq</span><span class="p">,</span>
                     <span class="n">min_chunk_len</span><span class="o">=</span><span class="n">min_chunk_len</span><span class="p">,</span>
-                    <span class="n">bandpass</span><span class="o">=</span><span class="p">(</span><span class="n">target_freq</span> <span class="o">-</span> <span class="mi">3</span><span class="p">,</span> <span class="n">target_freq</span> <span class="o">+</span> <span class="mi">3</span><span class="p">),</span>
+                    <span class="n">bandpass</span><span class="o">=</span><span class="p">(</span><span class="n">target_freq</span> <span class="o">-</span> <span class="mi">3</span><span class="p">,</span> <span class="n">f_high</span><span class="p">),</span>
                 <span class="p">)</span>
                 <span class="n">current_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_segmented</span><span class="p">(</span>
                     <span class="n">current_data</span><span class="p">,</span>
@@ -1358,6 +1360,8 @@
                 <span class="s2">"threshold"</span><span class="p">:</span> <span class="n">current_sigma</span><span class="p">,</span>
                 <span class="s2">"adaptive"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
                 <span class="s2">"crossfade"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+                <span class="c1"># noise_cov has already whitened the whole recording</span>
+                <span class="s2">"whiten"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">whiten</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_cov</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="s2">"line_bandwidth"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="s2">"verbose"</span><span class="p">:</span> <span class="s2">"WARNING"</span><span class="p">,</span>
             <span class="p">}</span>
