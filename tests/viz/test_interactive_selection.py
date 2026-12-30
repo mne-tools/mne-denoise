@@ -168,6 +168,12 @@ def test_selector_zapline_starts_with_removed_components_and_can_restore(
     assert selector.excluded == []
     assert np.allclose(selector.apply(), data, atol=1e-9)
 
+    # Excluding all components equals transform, also with line_bandwidth
+    fitted_zapline.set_params(line_bandwidth=1.0)
+    selector = plot_component_selector(fitted_zapline, data, show=False)
+    expected = fitted_zapline.transform(data)
+    np.testing.assert_allclose(selector.apply(), expected, atol=1e-9)
+
 
 def test_selector_preview_option_is_optional_and_selection_still_works(
     fitted_dss, synthetic_data
