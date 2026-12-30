@@ -27,10 +27,10 @@ state, `transform` applies it without mutating the input, and
 - `cutoff` is a multiplier in the calibrated component space. Lower values
   generally reconstruct more components, but its effect depends on calibration
   and processing settings.
-- `filter_kind` sets the filter applied to the copy of the data on which ASR
-  computes its components and thresholds. For example, `filter_kind="highpass"`
-  with `filter_freq=80` and `filter_order=4` targets muscle activity. Detected
-  components are removed from the unfiltered data, at all frequencies.
+- `filter_kind` sets the filter used to detect artifacts; the output is not
+  filtered. With `filter_kind="highpass"` and, for example, `filter_freq=80`,
+  detection depends mostly on high frequencies such as muscle, so a strong alpha
+  burst is not treated as an artifact.
 - `method="standard"` is the default. `"riemannian_windowed"` uses the
   windowed Riemannian backend; `"riemannian"` requires
   `experimental=True` {footcite:p}`blum2019_riemannian_asr`.

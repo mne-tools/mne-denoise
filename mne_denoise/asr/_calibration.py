@@ -50,7 +50,6 @@ def calibrate_asr(
     regularization: float = 1e-8,
     filter_kind: str = "none",
     filter_freq: float | None = None,
-    filter_order: int = 2,
     method: str = "standard",
     max_mem_mb: int | None = 512,
     callback=None,
@@ -95,10 +94,6 @@ def calibrate_asr(
     filter_freq : float or None, default=None
         Corner frequency in Hz of the ``"highpass"`` statistics filter. None
         uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
-    filter_order : int, default=2
-        Butterworth order of the ``"highpass"`` statistics filter. Only valid
-        with ``filter_kind="highpass"``. An order that cannot be applied
-        accurately at the requested corner and ``sfreq`` raises ``ValueError``.
     method : {"standard", "riemannian", "riemannian_windowed"}, default="standard"
         Covariance backend.
     max_mem_mb : int or None, default=512
@@ -176,9 +171,7 @@ def calibrate_asr(
         clean_sample_mask = np.ones(n_times, dtype=bool)
         X_calibration = X
 
-    filter_b, filter_a = _design_statistics_filter(
-        sfreq, filter_kind, filter_freq, filter_order
-    )
+    filter_b, filter_a = _design_statistics_filter(sfreq, filter_kind, filter_freq)
     X_clean, filter_zi = _lfilter_channels(X_calibration, filter_b, filter_a)
     riemannian_info: dict[str, Any] = {}
     # Both Riemannian variants aggregate block covariances with Riemannian primitives

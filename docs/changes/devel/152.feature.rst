@@ -1,2 +1,2 @@
-Added ``filter_freq`` and ``filter_order`` to ``ASR`` and ``calibrate_asr`` to set the corner frequency (Hz) and
-order of the statistics filter used with ``filter_kind="highpass"``.
+Added ``filter_freq`` to ``ASR`` and ``calibrate_asr`` to set the corner frequency (Hz) of the filter used to detect
+artifacts with ``filter_kind="highpass"``, for example so that strong alpha is not treated as an artifact.

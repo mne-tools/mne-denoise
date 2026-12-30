@@ -89,10 +89,6 @@ class ASR(BaseEstimator, TransformerMixin):
     filter_freq : float or None, default=None
         Corner frequency in Hz of the ``"highpass"`` statistics filter. None
         uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
-    filter_order : int, default=2
-        Butterworth order of the ``"highpass"`` statistics filter. Only valid
-        with ``filter_kind="highpass"``. An order that cannot be applied
-        accurately at the requested corner and ``sfreq`` raises ``ValueError``.
     window_criterion : float, int, or None, default=None
         Optional final retained-sample criterion.
     window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)
@@ -130,10 +126,6 @@ class ASR(BaseEstimator, TransformerMixin):
     metadata. Transformations do not mutate their input. Real applications should
     calibrate on representative clean data; the synthetic example only illustrates
     the estimator lifecycle :footcite:p:`kothe_jung2016_asr,chang2018_asr,chang2020_asr`.
-
-    Components and thresholds are computed on data passed through the statistics
-    filter (``filter_kind``). Components above threshold are removed from the
-    unfiltered data, at all frequencies.
 
     References
     ----------
@@ -175,7 +167,6 @@ class ASR(BaseEstimator, TransformerMixin):
         regularization: float = 1e-8,
         filter_kind: str = "asr",
         filter_freq: float | None = None,
-        filter_order: int = 2,
         window_criterion: float | int | None = None,
         window_criterion_tolerances: tuple[float, float] = (-np.inf, 7.0),
         lookahead: float | None = None,
@@ -209,7 +200,6 @@ class ASR(BaseEstimator, TransformerMixin):
         self.regularization = regularization
         self.filter_kind = filter_kind
         self.filter_freq = filter_freq
-        self.filter_order = filter_order
         self.window_criterion = window_criterion
         self.window_criterion_tolerances = window_criterion_tolerances
         self.lookahead = lookahead
@@ -317,7 +307,6 @@ class ASR(BaseEstimator, TransformerMixin):
             regularization=self.regularization,
             filter_kind=self.filter_kind,
             filter_freq=self.filter_freq,
-            filter_order=self.filter_order,
             method=self.method,
             max_mem_mb=self.max_mem_mb,
             callback=callback,

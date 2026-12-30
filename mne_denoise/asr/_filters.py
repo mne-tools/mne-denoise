@@ -11,44 +11,22 @@ def _design_statistics_filter(
     sfreq: float,
     filter_kind: str,
     filter_freq: float | None = None,
-    filter_order: int = 2,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Design the requested ASR statistics filter."""
-    if filter_kind != "highpass" and (filter_freq is not None or filter_order != 2):
-        raise ValueError(
-            "filter_freq and filter_order apply to filter_kind='highpass' only"
-        )
+    if filter_freq is not None:
+        if filter_kind != "highpass":
+            raise ValueError("filter_freq can only be set with filter_kind='highpass'")
+        return signal.butter(2, filter_freq, btype="highpass", fs=sfreq)
     if filter_kind == "none":
         return np.array([1.0]), np.array([1.0])
     if filter_kind not in ("asr", "highpass"):
         raise ValueError("filter_kind must be 'none', 'asr', or 'highpass'")
     if filter_kind == "asr":
         return _design_asr_filter(sfreq)
-    if filter_order != int(filter_order) or filter_order < 1:
-        raise ValueError(f"filter_order must be a positive integer, got {filter_order}")
-    if filter_freq is None:
-        filter_freq = min(0.5, sfreq * 0.1)
-        if filter_freq >= sfreq / 2:
-            return np.array([1.0]), np.array([1.0])
-    elif not 0 < filter_freq < sfreq / 2:
-        raise ValueError(
-            "filter_freq must be above 0 Hz and below the Nyquist frequency "
-            f"({sfreq / 2:g} Hz), got {filter_freq}"
-        )
-    b, a = signal.butter(filter_order, filter_freq, btype="highpass", fs=sfreq)
-    _, poles, _ = signal.butter(
-        filter_order, filter_freq, btype="highpass", fs=sfreq, output="zpk"
-    )
-    # Rounding in (b, a) form moves poles near the unit circle; reject designs
-    # whose poles move by 1 % or more of their distance to the circle.
-    shift = np.abs(np.roots(a)[:, np.newaxis] - poles).min(axis=0)
-    if np.any(shift >= 1e-2 * (1.0 - np.abs(poles))):
-        raise ValueError(
-            f"The order-{filter_order} Butterworth high-pass at {filter_freq:g} Hz "
-            f"with sfreq={sfreq:g} Hz cannot be applied accurately; lower "
-            "filter_order or raise filter_freq."
-        )
-    return b, a
+    cutoff = min(0.5, sfreq * 0.1)
+    if cutoff >= sfreq / 2:
+        return np.array([1.0]), np.array([1.0])
+    return signal.butter(2, cutoff, btype="highpass", fs=sfreq)
 
 
 def _apply_statistics_filter(
@@ -178,7 +156,7 @@ def _yulewalk(
 
 
 def _design_asr_filter(sfreq: float) -> tuple[np.ndarray, np.ndarray]:
-    """Design the spectral weighting filter of clean_rawdata ``asr_calibrate.m``."""
+    """Design the original ASR inverse-EEG pre-emphasis filter."""
     if sfreq <= 0:
         raise ValueError("sfreq must be positive for the ASR statistics filter")
     freq_hz = np.array(
