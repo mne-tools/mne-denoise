@@ -427,6 +427,12 @@ def test_adaptive_no_detected_frequencies_is_passthrough():
     assert_allclose(cleaned, data)
     assert zap.n_removed_ == 0
 
+    # The same after an earlier fit on more channels.
+    zap = ZapLine(sfreq=250.0, whiten=True).fit(data)
+    zap.set_params(line_freq=None, adaptive=True)
+    with patch("mne_denoise.zapline.core.find_noise_freqs", return_value=[]):
+        assert_allclose(zap.fit_transform(data[:3]), data[:3])
+
 
 def _mixed_sensor_line_raw(sfreq=250.0, duration=30.0, seed=0):
     """Raw with mixed sensor units and shared line noise."""

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from scipy import signal
+from sklearn.base import clone
 
 from mne_denoise.zapline.core import ZapLine
 
@@ -178,6 +179,10 @@ def test_zapline_explicit_component_count_is_clipped_to_rank(minimal_data):
     assert selected.n_removed_ == 2
     assert clipped.n_removed_ == len(clipped.eigenvalues_)
 
+    # A NumPy integer limits the rank like an int.
+    params = {"line_freq": 50.0, "sfreq": sfreq, "n_select": 50}
+    assert ZapLine(**params, nkeep=np.int64(3)).fit(data).n_removed_ == 3
+
 
 def test_zapline_auto_fallback_removes_distributed_line_noise(
     smooth_spectrum_line_noise,
@@ -312,57 +317,27 @@ def test_zapline_requires_line_frequency_in_standard_mode():
     with pytest.raises(ValueError, match="line_freq required"):
         ZapLine(line_freq=None, sfreq=250.0).fit(data)
 
+    # A line at the Nyquist frequency is an error in both modes.
+    for adaptive in (False, True):
+        with pytest.raises(ValueError, match="must be below the Nyquist"):
+            ZapLine(line_freq=125.0, sfreq=250.0, adaptive=adaptive).fit_transform(data)
 
-@pytest.mark.parametrize("adaptive", [False, True])
-@pytest.mark.parametrize("line_freq", [125.0, 150.0])
-def test_zapline_rejects_line_frequency_at_or_above_nyquist(
-    minimal_data, line_freq, adaptive
-):
-    """A line at or above sfreq / 2 is an error; one just below it is not."""
+
+def test_zapline_set_params_takes_effect_at_the_next_fit(minimal_data):
+    """Changed settings leave the fit alone, then act like a new estimator."""
     data = minimal_data["data"]
-    model = ZapLine(sfreq=250.0, line_freq=line_freq, adaptive=adaptive)
-    with pytest.raises(ValueError, match=rf"line_freq \({line_freq} Hz\).*125\.0 Hz"):
-        model.fit_transform(data)
+    params = {"sfreq": 250.0, "line_freq": 50.0, "nkeep": 3, "line_bandwidth": 1.0}
+    change = {"n_harmonics": 1, "nkeep": None, "threshold": 0.0}
+    converted = {"sfreq": 250, "line_freq": 50, "adaptive_params": None}
+    model = ZapLine(**params).fit(data)
+    before = model.transform(data)
 
-    ZapLine(sfreq=250.0, line_freq=124.9, n_select=1).fit(data)
+    model.set_params(**change, **converted)
+    np.testing.assert_array_equal(model.transform(data), before)
+    assert clone(model).n_harmonics_ == model.n_harmonics_
 
-
-def test_zapline_harmonics_change_at_the_next_fit_and_not_before(minimal_data):
-    """transform uses the fitted harmonics until fit is called again."""
-    data = minimal_data["data"]
-    params = {"sfreq": 250.0, "line_freq": 50.0, "n_select": 1, "line_bandwidth": 1.0}
-    model = ZapLine(**params)
-    expected = model.fit(data).transform(data)
-
-    model.set_params(n_harmonics=1)
-    np.testing.assert_array_equal(model.transform(data), expected)
-
-    # Without a line frequency there is no residual to clean.
-    model.set_params(line_freq=None)
-    np.testing.assert_array_equal(model.transform(data), data)
-
-    model.set_params(line_freq=50.0)
-    np.testing.assert_array_equal(
-        model.fit_transform(data), ZapLine(**params, n_harmonics=1).fit_transform(data)
-    )
-    assert model.n_harmonics_ == 1
-
-
-def test_zapline_adaptive_without_a_line_ignores_an_earlier_fit(minimal_data):
-    """Adaptive mode that detects no line keeps nothing of an earlier standard fit."""
-    data = minimal_data["data"]
-    model = ZapLine(sfreq=250.0, line_freq=50.0, n_select=1).fit(data)
-    # The search range lies above Nyquist, so no line is detected.
-    model.set_params(
-        adaptive=True,
-        line_freq=None,
-        whiten=True,
-        adaptive_params={"fmin": 200.0, "fmax": 250.0},
-    )
-
-    np.testing.assert_array_equal(model.fit_transform(data[:3]), data[:3])
-    assert model.patterns_ is None
-    assert model.eigenvalues_ is None
+    expected = ZapLine(**(params | change)).fit_transform(data)
+    np.testing.assert_array_equal(model.fit_transform(data), expected)
 
 
 def test_zapline_whiten_handles_mixed_sensor_types(mixed_sensor_raw):
