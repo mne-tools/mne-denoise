@@ -131,12 +131,9 @@ class ASR(BaseEstimator, TransformerMixin):
     calibrate on representative clean data; the synthetic example only illustrates
     the estimator lifecycle :footcite:p:`kothe_jung2016_asr,chang2018_asr,chang2020_asr`.
 
-    The thresholds, the components of each window and the choice of which to
-    remove are computed on data passed through the statistics filter
-    (``filter_kind``). The removed components are subtracted from the unfiltered
-    data at all frequencies, including below a high-pass corner. ``filter_freq``
-    and ``filter_order`` are mne-denoise extensions; the reference
-    implementation (clean_rawdata ``asr_calibrate.m``) uses the ``"asr"`` filter.
+    Components and thresholds are computed on data passed through the statistics
+    filter (``filter_kind``). Components above threshold are removed from the
+    unfiltered data, at all frequencies.
 
     References
     ----------

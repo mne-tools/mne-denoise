@@ -253,11 +253,11 @@ def test_asr_calibration_is_invariant_to_eeg_unit_scaling():
     )
 
 
-def test_calibrate_asr_highpass_statistics_filter_design() -> None:
-    """The high-pass statistics filter is the Butterworth at the requested corner and order."""
+def test_asr_highpass_statistics_filter_design() -> None:
+    """The high-pass statistics filter has the requested corner and order."""
     from scipy import signal
 
-    from mne_denoise.asr import calibrate_asr
+    from mne_denoise.asr import ASR
 
     sfreq = 600.0
     X = np.random.default_rng(0).standard_normal((6, int(60 * sfreq)))
@@ -265,27 +265,27 @@ def test_calibrate_asr_highpass_statistics_filter_design() -> None:
         ({}, (2, 0.5)),
         ({"filter_freq": 80.0, "filter_order": 4}, (4, 80.0)),
     ]:
-        state, _ = calibrate_asr(X, sfreq, filter_kind="highpass", **kwargs)
+        asr = ASR(sfreq=sfreq, filter_kind="highpass", **kwargs).fit(X)
         b, a = signal.butter(order, corner, btype="highpass", fs=sfreq)
-        np.testing.assert_allclose(state.filter_b, b)
-        np.testing.assert_allclose(state.filter_a, a)
+        np.testing.assert_allclose(asr.state_.filter_b, b)
+        np.testing.assert_allclose(asr.state_.filter_a, a)
 
 
 @pytest.mark.parametrize(
-    "kwargs",
+    ("kwargs", "match"),
     [
-        {"filter_kind": "asr", "filter_freq": 80.0},
-        {"filter_kind": "highpass", "filter_freq": 300.0},
-        {"filter_kind": "highpass", "filter_order": 0},
-        {"filter_kind": "highpass", "filter_order": 2.5},
+        ({"filter_kind": "asr", "filter_freq": 80.0}, "'highpass' only"),
+        ({"filter_kind": "highpass", "filter_freq": 300.0}, "Nyquist"),
+        ({"filter_kind": "highpass", "filter_order": 0}, "positive integer"),
+        ({"filter_kind": "highpass", "filter_order": 2.5}, "positive integer"),
     ],
 )
-def test_calibrate_asr_rejects_invalid_highpass_settings(kwargs) -> None:
-    """Corner and order apply to the high-pass only, below Nyquist, with a positive integer order."""
+def test_calibrate_asr_rejects_invalid_highpass_settings(kwargs, match) -> None:
+    """Corner and order apply to the high-pass only, within their valid ranges."""
     from mne_denoise.asr import calibrate_asr
 
     X = np.random.default_rng(1).standard_normal((4, 6000))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=match):
         calibrate_asr(X, 600.0, **kwargs)
 
 
@@ -294,7 +294,7 @@ def test_calibrate_asr_rejects_inaccurate_highpass_design() -> None:
     from mne_denoise.asr import calibrate_asr
 
     X = np.random.default_rng(2).standard_normal((4, 50000))
-    with pytest.raises(ValueError, match="transfer-function"):
+    with pytest.raises(ValueError, match="cannot be applied accurately"):
         calibrate_asr(
             X, 5000.0, filter_kind="highpass", filter_freq=0.1, filter_order=4
         )
