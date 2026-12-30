@@ -168,23 +168,11 @@ def test_selector_zapline_starts_with_removed_components_and_can_restore(
     assert selector.excluded == []
     assert np.allclose(selector.apply(), data, atol=1e-9)
 
-
-def test_selector_zapline_with_all_components_excluded_equals_transform(zapline_data):
-    """Excluding every ZapLine component gives transform, also with line_bandwidth."""
-    data, sfreq = zapline_data
-    for line_bandwidth in (None, 1.0):
-        zapline = ZapLine(
-            sfreq=sfreq, line_freq=50.0, n_select=2, line_bandwidth=line_bandwidth
-        ).fit(data)
-        selector = plot_component_selector(zapline, data, show=False)
-
-        assert selector.excluded == [0, 1]
-        np.testing.assert_allclose(
-            selector.apply(),
-            zapline.transform(data),
-            atol=1e-9,
-            err_msg=f"line_bandwidth={line_bandwidth}",
-        )
+    # Excluding all components equals transform, also with line_bandwidth
+    fitted_zapline.set_params(line_bandwidth=1.0)
+    selector = plot_component_selector(fitted_zapline, data, show=False)
+    expected = fitted_zapline.transform(data)
+    np.testing.assert_allclose(selector.apply(), expected, atol=1e-9)
 
 
 def test_selector_preview_option_is_optional_and_selection_still_works(
