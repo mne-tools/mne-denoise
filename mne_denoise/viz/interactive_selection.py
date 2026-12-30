@@ -322,6 +322,8 @@ def _prepare_selection_state(estimator: Any, data: Any) -> _SelectionState:
             raise ValueError(
                 "ZapLine's n_removed_ does not match its fitted component matrices."
             )
+        if estimator.n_removed_ > 0:
+            sources = estimator._line_part(sources, estimator.bias._harmonic_freqs)
     else:
         working = continuous
         if estimator.normalize_input and not getattr(estimator, "whiten", False):
