@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.viz.interactive_selection &#8212; mne-denoise 0.0.4.dev16+g404350a43 documentation</title>
+    <title>mne_denoise.viz.interactive_selection &#8212; mne-denoise 0.0.4.dev18+g3a8dc20df documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=01570f20"></script>
+    <script src="../../../_static/documentation_options.js?v=1a63ec36"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev16+g404350a43" />
+  <meta name="docsearch:version" content="0.0.4.dev18+g3a8dc20df" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -782,6 +782,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"ZapLine's n_removed_ does not match its fitted component matrices."</span>
             <span class="p">)</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="n">estimator</span><span class="o">.</span><span class="n">_line_part</span><span class="p">(</span><span class="n">sources</span><span class="p">,</span> <span class="n">estimator</span><span class="o">.</span><span class="n">bias</span><span class="o">.</span><span class="n">_harmonic_freqs</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">working</span> <span class="o">=</span> <span class="n">continuous</span>
         <span class="k">if</span> <span class="n">estimator</span><span class="o">.</span><span class="n">normalize_input</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">estimator</span><span class="p">,</span> <span class="s2">"whiten"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>

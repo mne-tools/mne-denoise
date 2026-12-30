@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.dss.segmentation &#8212; mne-denoise 0.0.4.dev16+g404350a43 documentation</title>
+    <title>mne_denoise.dss.segmentation &#8212; mne-denoise 0.0.4.dev18+g3a8dc20df documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=01570f20"></script>
+    <script src="../../../_static/documentation_options.js?v=1a63ec36"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev16+g404350a43" />
+  <meta name="docsearch:version" content="0.0.4.dev18+g3a8dc20df" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -641,6 +641,11 @@
 <span class="sd">        list of tuple of int</span>
 <span class="sd">            Half-open sample intervals.</span>
 
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If ``window_len`` is shorter than one sample at ``sfreq``.</span>
+
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        The final window is merged into the previous window when it is shorter than</span>
@@ -648,6 +653,11 @@
 <span class="sd">        """</span>
         <span class="n">n_times</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">win_samples</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">window_len</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">sfreq</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">win_samples</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"window_len=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">window_len</span><span class="si">}</span><span class="s2"> resolves to less than one sample "</span>
+                <span class="sa">f</span><span class="s2">"at sfreq=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">sfreq</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">win_samples</span> <span class="o">&gt;=</span> <span class="n">n_times</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n_times</span><span class="p">)]</span>
