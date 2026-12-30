@@ -195,8 +195,8 @@ def test_iterative_dss_extracts_and_orders_known_sources():
 
 
 @pytest.mark.parametrize("method", ["deflation", "symmetric"])
-def test_iterative_dss_with_beta_recovers_every_source(method):
-    """With the FastICA step, no component falls back onto an earlier one."""
+def test_iterative_dss_components_stay_distinct(method):
+    """Each source is found once, and a deflation restart stays orthogonal."""
     rng = np.random.default_rng(0)
     sources = rng.laplace(size=(6, 20000))
     data = rng.standard_normal((6, 6)) @ sources
@@ -215,6 +215,16 @@ def test_iterative_dss_with_beta_recovers_every_source(method):
     assert info[:, 1].all()
     assert sorted(match.argmax(axis=1)) == list(range(6))
     assert match.max(axis=1).min() > 0.99
+
+    # Deflation restarts from a random filter after a zero update
+    _, found, _, _ = iterative_dss(data, np.zeros_like, 6, max_iter=2, random_state=0)
+    assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
+
+    # Relaxation can cancel the filter
+    _, found, _, _ = iterative_dss(
+        data, np.tanh, 6, beta=beta_tanh, gamma=0.5, max_iter=50, random_state=0
+    )
+    assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
 
 
 # =============================================================================
