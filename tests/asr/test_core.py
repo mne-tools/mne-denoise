@@ -344,6 +344,3 @@ def test_asr_highpass_filter_freq_ignores_alpha_burst():
         asr = ASR(sfreq=250.0, **kwargs).fit(calibration)
         _, diagnostics = asr.transform(data, return_diagnostics=True)
         assert diagnostics["sample_mask"].any() == reconstructed
-
-    with pytest.raises(ValueError, match="filter_kind='highpass'"):
-        ASR(sfreq=250.0, filter_freq=80.0).fit(calibration)

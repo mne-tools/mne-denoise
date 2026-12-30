@@ -30,6 +30,8 @@ def test_design_statistics_filter() -> None:
     # Test invalid kind
     with pytest.raises(ValueError, match="must be 'none', 'asr', or 'highpass'"):
         _design_statistics_filter(250.0, "invalid")
+    with pytest.raises(ValueError, match="filter_kind='highpass'"):
+        _design_statistics_filter(250.0, "asr", filter_freq=80.0)
 
 
 def test_apply_statistics_filter() -> None:
