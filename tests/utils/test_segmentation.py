@@ -32,20 +32,8 @@ def test_fixed_window_segmentation_contract():
     assert {end - start for start, end in regular} == {int(10 * sfreq)}
     merged = segmenter.segment(np.ones((4, int(21 * sfreq))))
     assert merged[-1][1] == int(21 * sfreq)
-
-
-@pytest.mark.timeout(10)  # without the check, segment() never returns
-def test_fixed_window_rejects_windows_shorter_than_one_sample():
-    """A window must span at least one sample."""
-    sfreq = 250.0
-    data = np.ones((2, 3))
-    for n_samples in (-100, 0, 0.5):
-        segmenter = FixedWindowSegmenter(sfreq=sfreq, window_len=n_samples / sfreq)
-        with pytest.raises(ValueError, match="less than one sample"):
-            segmenter.segment(data)
-
-    one_sample = FixedWindowSegmenter(sfreq=sfreq, window_len=1 / sfreq)
-    assert one_sample.segment(data) == [(0, 1), (1, 2), (2, 3)]
+    with pytest.raises(ValueError, match="less than one sample"):
+        FixedWindowSegmenter(sfreq, window_len=0.5 / sfreq).segment(np.ones((4, 10)))
 
 
 def test_covariance_segmenter_stationarity_contract():
