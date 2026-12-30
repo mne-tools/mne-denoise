@@ -758,18 +758,12 @@ class ZapLine(DSS):
         try:
             for freq_idx, target_freq in enumerate(all_freqs_to_process):
                 self._target_freq_ = target_freq
-                segmenter = self.segmenter
-                if segmenter is None:
-                    f_high = target_freq + 3
-                    nyquist = self.sfreq / 2
-                    if f_high >= nyquist:
-                        # Halfway keeps the edge above the line and below Nyquist
-                        f_high = (target_freq + nyquist) / 2
-                    segmenter = CovarianceSegmenter(
-                        sfreq=self.sfreq,
-                        min_chunk_len=min_chunk_len,
-                        bandpass=(target_freq - 3, f_high),
-                    )
+                f_high = min(target_freq + 3, 0.999 * self.sfreq / 2)
+                segmenter = self.segmenter or CovarianceSegmenter(
+                    sfreq=self.sfreq,
+                    min_chunk_len=min_chunk_len,
+                    bandpass=(target_freq - 3, f_high),
+                )
                 current_data = self._run_segmented(
                     current_data,
                     self.sfreq,

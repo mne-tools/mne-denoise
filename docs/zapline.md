@@ -28,9 +28,6 @@ clean = model.fit_transform(raw)
   are controlled by adaptive_params.
 - A given segmenter is used for every target frequency; min_chunk_len in
   adaptive_params then has no effect.
-- For lines 3 Hz or less below Nyquist, which the ZapLine-plus paper does not
-  cover, the segmentation band ends halfway between the line and Nyquist.
-- In adaptive mode, noise_cov whitens the whole recording once.
 - NumPy input is (n_channels, n_times) or
   (n_epochs, n_channels, n_times). MNE Raw, Epochs, and Evoked inputs are
   supported and copied.
