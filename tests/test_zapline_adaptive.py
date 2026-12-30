@@ -6,6 +6,7 @@ import pytest
 from numpy.testing import assert_allclose
 from scipy import signal
 
+from mne_denoise.dss import CovarianceSegmenter, FixedWindowSegmenter
 from mne_denoise.zapline import ZapLine
 from mne_denoise.zapline.adaptive import (
     apply_cleanline_notch,
@@ -484,3 +485,71 @@ def test_adaptive_keeps_estimator_settings_with_a_minimum_component_count():
 
     assert _power_at(cleaned, 50.0, sfreq) < 0.01 * _power_at(data, 50.0, sfreq)
     assert _power_at(cleaned, 100.0, sfreq) > 0.9 * _power_at(data, 100.0, sfreq)
+
+
+def test_adaptive_uses_the_given_segmenter():
+    """The segments are those of the segmenter passed to the estimator."""
+    data, sfreq = _nonstationary_line_data(duration=120.0)
+    segmenter = FixedWindowSegmenter(sfreq, window_len=20.0)
+    zap = ZapLine(sfreq=sfreq, line_freq=50.0, adaptive=True, segmenter=segmenter)
+
+    zap.fit_transform(data)
+
+    segments = [(seg["start"], seg["end"]) for seg in zap.segment_results_]
+    assert segments == [(start, start + 5000) for start in range(0, 30000, 5000)]
+
+
+def test_adaptive_noise_cov_whitens_segments_once():
+    """One segment spanning the recording gives the standard-mode result."""
+    raw = _mixed_sensor_line_raw()
+    sfreq = raw.info["sfreq"]
+    # Reducing the dimension makes the result depend on the whitening.
+    params = {
+        "sfreq": sfreq,
+        "whiten": True,
+        "noise_cov": mne.make_ad_hoc_cov(raw.info, verbose=False),
+        "nkeep": 6,
+    }
+    adaptive = ZapLine(
+        **params,
+        line_freq=50.0,
+        adaptive=True,
+        segmenter=FixedWindowSegmenter(sfreq, window_len=30.0),
+    )
+
+    cleaned = adaptive.fit_transform(raw).get_data()
+
+    (segment,) = adaptive.segment_results_
+    assert segment["n_selected"] > 0
+    standard = ZapLine(
+        **params, line_freq=segment["fine_freq"], n_select=segment["n_selected"]
+    )
+    expected = standard.fit_transform(raw).get_data()
+    scale = raw.get_data().std(axis=1, keepdims=True)
+    assert_allclose(cleaned / scale, expected / scale, atol=1e-6)
+
+
+def test_adaptive_cleans_lines_close_to_nyquist():
+    """The segmentation band ends below Nyquist and is otherwise unchanged."""
+    rng = np.random.default_rng(0)
+    for sfreq, line_freq, band in (
+        (200.0, 97.0, (94.0, 98.5)),  # exactly 3 Hz below Nyquist
+        (125.0, 60.0, (57.0, 61.25)),
+        (8000.0, 3999.5, (3996.5, 3999.75)),
+        (250.0, 121.9, (118.9, 124.9)),  # fits below Nyquist: not shortened
+    ):
+        times = np.arange(int(20 * sfreq)) / sfreq
+        data = rng.standard_normal((8, times.size))
+        data += np.outer(
+            rng.standard_normal(8), 5 * np.sin(2 * np.pi * line_freq * times)
+        )
+        zap = ZapLine(sfreq=sfreq, line_freq=line_freq, adaptive=True)
+
+        with patch(
+            "mne_denoise.zapline.core.CovarianceSegmenter", wraps=CovarianceSegmenter
+        ) as segmenter:
+            cleaned = zap.fit_transform(data)
+
+        assert segmenter.call_args.kwargs["bandpass"] == pytest.approx(band)
+        before = _power_at(data, line_freq, sfreq)
+        assert _power_at(cleaned, line_freq, sfreq) < 0.1 * before

@@ -73,7 +73,8 @@ class ZapLine(DSS):
     adaptive_params : dict or None, default=None
         Parameters for adaptive frequency detection and segment processing.
     segmenter : object or None, default=None
-        Segmenter used in adaptive mode.
+        Segmenter used in adaptive mode. None uses a CovarianceSegmenter on the
+        band around each target frequency.
     crossfade : float, default=0.0
         Boundary crossfade duration in seconds in adaptive mode.
     whiten : bool, default=False
@@ -757,11 +758,18 @@ class ZapLine(DSS):
         try:
             for freq_idx, target_freq in enumerate(all_freqs_to_process):
                 self._target_freq_ = target_freq
-                segmenter = CovarianceSegmenter(
-                    sfreq=self.sfreq,
-                    min_chunk_len=min_chunk_len,
-                    bandpass=(target_freq - 3, target_freq + 3),
-                )
+                segmenter = self.segmenter
+                if segmenter is None:
+                    f_high = target_freq + 3
+                    nyquist = self.sfreq / 2
+                    if f_high >= nyquist:
+                        # Halfway keeps the edge above the line and below Nyquist
+                        f_high = (target_freq + nyquist) / 2
+                    segmenter = CovarianceSegmenter(
+                        sfreq=self.sfreq,
+                        min_chunk_len=min_chunk_len,
+                        bandpass=(target_freq - 3, f_high),
+                    )
                 current_data = self._run_segmented(
                     current_data,
                     self.sfreq,
@@ -887,6 +895,8 @@ class ZapLine(DSS):
                 "threshold": current_sigma,
                 "adaptive": False,
                 "crossfade": 0.0,
+                # noise_cov has already whitened the whole recording
+                "whiten": self.whiten and self.noise_cov is None,
                 "line_bandwidth": None,
                 "verbose": "WARNING",
             }
