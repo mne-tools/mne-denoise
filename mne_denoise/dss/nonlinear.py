@@ -114,8 +114,13 @@ def _iterative_dss_one(
     random_state: int | np.random.Generator | None,
     callback: _ProgressCallback | None,
     component: int | None,
+    previous: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, int, bool]:
-    """Run one fixed-point DSS solve with validated progress state."""
+    """Run one fixed-point DSS solve with validated progress state.
+
+    ``previous`` holds the orthonormal filters already extracted by deflation, shape
+    (n_previous, n_features). The filter is kept orthogonal to them at every update.
+    """
     n_components, n_times = X_whitened.shape
 
     # Initialize RNG (handle both int and Generator)
@@ -130,12 +135,17 @@ def _iterative_dss_one(
     else:
         w = rng.standard_normal(n_components)
 
+    if previous is not None:
+        w = w - previous.T @ (previous @ w)
+
     # Normalize
     norm = np.linalg.norm(w)
     if norm < 1e-12:
-        w = np.ones(n_components) / np.sqrt(n_components)
-    else:
-        w = w / norm
+        w = rng.standard_normal(n_components)
+        if previous is not None:
+            w = w - previous.T @ (previous @ w)
+        norm = np.linalg.norm(w)
+    w = w / norm
 
     # Resolve parameters to callables
     alpha_func = _resolve_callable(alpha, None)
@@ -171,6 +181,9 @@ def _iterative_dss_one(
         gradient_part = X_whitened @ source_denoised / n_times
         w_new = gradient_part + step_beta * w
 
+        if previous is not None:
+            w_new = w_new - previous.T @ (previous @ w_new)
+
         # Step 5: Normalize
         norm = np.linalg.norm(w_new)
         if norm < 1e-12:
@@ -182,6 +195,8 @@ def _iterative_dss_one(
                 max_iter,
             )
             w = rng.standard_normal(n_components)
+            if previous is not None:
+                w = w - previous.T @ (previous @ w)
             w = w / np.linalg.norm(w)
             _emit_progress(
                 callback,
@@ -201,6 +216,9 @@ def _iterative_dss_one(
             step_gamma = gamma_func(w_normalized, w_old, iteration)
             # w = w_old + gamma * (w_new - w_old)
             w = w_old + step_gamma * (w_normalized - w_old)
+            # The two can cancel almost completely, which leaves only rounding error
+            if previous is not None:
+                w = w - previous.T @ (previous @ w)
             # Re-normalize after relaxation
             w = w / np.linalg.norm(w)
         else:
@@ -422,8 +440,6 @@ def _iterative_dss_deflation(
     sources = np.zeros((n_components, n_times))
     convergence_info = np.zeros((n_components, 2))
 
-    X_deflated = X_whitened.copy()
-
     for i in range(n_components):
         # Get initial weight
         if w_init is not None and i < w_init.shape[0]:
@@ -433,7 +449,7 @@ def _iterative_dss_deflation(
 
         # Run single-component iteration
         w, source, n_iter, converged = _iterative_dss_one(
-            X_deflated,
+            X_whitened,
             denoiser,
             w_init=w_i,
             max_iter=max_iter,
@@ -444,6 +460,7 @@ def _iterative_dss_deflation(
             random_state=rng,
             callback=callback,
             component=i + 1,
+            previous=W[:i] if i > 0 else None,
         )
 
         status = "converged" if converged else "max_iter"
@@ -455,31 +472,9 @@ def _iterative_dss_deflation(
             status,
         )
 
-        # Orthogonalize against previous components (vectorized)
-        if i > 0:
-            W_prev = W[:i]  # (i, n_whitened)
-            # Vectorized: w - W_prev.T @ (W_prev @ w)
-            w = w - W_prev.T @ (W_prev @ w)
-            norm = np.linalg.norm(w)
-            if norm < 1e-12:
-                logger.debug(
-                    "IterativeDSS component %d/%d was degenerate after "
-                    "orthogonalization; using random initialization.",
-                    i + 1,
-                    n_components,
-                )
-                w = rng.standard_normal(n_whitened)
-                w = w - W_prev.T @ (W_prev @ w)
-                norm = np.linalg.norm(w)
-            w = w / norm
-
         W[i] = w
         sources[i] = w @ X_whitened
         convergence_info[i] = [n_iter, float(converged)]
-
-        # Deflate: remove component from data
-        outer = np.outer(w, w)
-        X_deflated = X_deflated - outer @ X_deflated
 
     return W, sources, convergence_info
 
