@@ -6,6 +6,7 @@ import pytest
 from numpy.testing import assert_allclose
 from scipy import signal
 
+from mne_denoise.dss import FixedWindowSegmenter
 from mne_denoise.zapline import ZapLine
 from mne_denoise.zapline.adaptive import (
     apply_cleanline_notch,
@@ -450,14 +451,17 @@ def _mixed_sensor_line_raw(sfreq=250.0, duration=30.0, seed=0):
     return mne.io.RawArray(data, info, verbose=False)
 
 
-def test_adaptive_whitening_returns_sensor_space():
+@pytest.mark.parametrize("use_noise_cov", [False, True])
+def test_adaptive_whitening_returns_sensor_space(use_noise_cov):
     """Adaptive whitening cleans mixed units and reconstructs sensor units."""
     raw = _mixed_sensor_line_raw()
+    noise_cov = mne.make_ad_hoc_cov(raw.info) if use_noise_cov else None
     zap = ZapLine(
         sfreq=raw.info["sfreq"],
         line_freq=50.0,
         adaptive=True,
         whiten=True,
+        noise_cov=noise_cov,
         adaptive_params={"min_chunk_len": 10.0},
     )
 
@@ -490,3 +494,25 @@ def test_adaptive_keeps_estimator_settings_with_a_minimum_component_count():
 
     assert _power_at(cleaned, 50.0, sfreq) < 0.01 * _power_at(data, 50.0, sfreq)
     assert _power_at(cleaned, 100.0, sfreq) > 0.9 * _power_at(data, 100.0, sfreq)
+
+
+def test_adaptive_uses_the_given_segmenter():
+    """The segments are those of the segmenter passed to the estimator."""
+    data, sfreq = _nonstationary_line_data(duration=120.0)
+    segmenter = FixedWindowSegmenter(sfreq, window_len=20.0)
+    zap = ZapLine(sfreq=sfreq, line_freq=50.0, adaptive=True, segmenter=segmenter)
+
+    zap.fit_transform(data)
+
+    segments = [(seg["start"], seg["end"]) for seg in zap.segment_results_]
+    assert segments == [(start, start + 5000) for start in range(0, 30000, 5000)]
+
+
+@pytest.mark.parametrize("sfreq", [104.0, 106.0])
+def test_adaptive_cleans_lines_close_to_nyquist(sfreq):
+    """A line 3 Hz or less below Nyquist is cleaned."""
+    data, _ = _nonstationary_line_data(sfreq=sfreq)
+
+    cleaned = ZapLine(sfreq=sfreq, line_freq=50.0, adaptive=True).fit_transform(data)
+
+    assert _power_at(cleaned, 50.0, sfreq) < 0.01 * _power_at(data, 50.0, sfreq)

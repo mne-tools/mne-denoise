@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from mne_denoise.dss.segmentation import CovarianceSegmenter, FixedWindowSegmenter
 
@@ -31,6 +32,8 @@ def test_fixed_window_segmentation_contract():
     assert {end - start for start, end in regular} == {int(10 * sfreq)}
     merged = segmenter.segment(np.ones((4, int(21 * sfreq))))
     assert merged[-1][1] == int(21 * sfreq)
+    with pytest.raises(ValueError, match="less than one sample"):
+        FixedWindowSegmenter(sfreq, window_len=0.5 / sfreq).segment(np.ones((4, 10)))
 
 
 def test_covariance_segmenter_stationarity_contract():
