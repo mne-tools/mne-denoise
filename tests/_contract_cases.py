@@ -16,7 +16,7 @@ import numpy as np
 
 from mne_denoise.asr import ASR, AdaptiveASR, GuidedASR, JugglerASR
 from mne_denoise.bss_cca import BSSCCA
-from mne_denoise.dss import DSS
+from mne_denoise.dss import DSS, FixedWindowSegmenter, LineNoiseBias
 from mne_denoise.dss.variants import TimeShiftDSS
 from mne_denoise.icanclean import ICanClean
 from mne_denoise.sns import SNS
@@ -56,6 +56,10 @@ class EstimatorCase:
     capabilities: frozenset[str]
     mne_factory: MNEEstimatorFactory | None = None
     callback_factory: EstimatorFactory | None = None
+    # (settings, change): set_params(**change) must equal a new estimator
+    param_changes: tuple[tuple[dict, dict], ...] = ()
+    # settings whose integers must work the same as NumPy integers
+    integer_settings: tuple[dict, ...] = ()
 
 
 def _identity_bias(data: np.ndarray) -> np.ndarray:
@@ -313,6 +317,16 @@ ESTIMATOR_CASES = (
                 FITTED_CHANNEL_NAMES,
             }
         ),
+        integer_settings=(
+            {"rank": 2},
+            {"rank": 2, "whiten": True, "component_action": "extract"},
+            {
+                "rank": 2,
+                "adaptive": True,
+                "bias": LineNoiseBias(50.0, 200.0),
+                "segmenter": FixedWindowSegmenter(200.0, window_len=1.0),
+            },
+        ),
     ),
     EstimatorCase(
         "icanclean",
@@ -383,6 +397,16 @@ ESTIMATOR_CASES = (
                 FITTED_CHANNEL_NAMES,
             }
         ),
+        param_changes=(
+            ({}, {"line_freq": 30}),
+            ({}, {"sfreq": 250}),
+            ({}, {"nfft": 100}),
+            ({"line_freq": 30.0}, {"n_harmonics": 3}),
+            ({"nkeep": 3}, {"nkeep": None}),
+            ({"n_select": "auto"}, {"threshold": 0.0}),
+            ({}, {"adaptive": True, "adaptive_params": None}),
+        ),
+        integer_settings=({"rank": 3}, {"nkeep": 3}),
     ),
     EstimatorCase(
         "asr",

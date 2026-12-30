@@ -313,6 +313,58 @@ def test_zapline_requires_line_frequency_in_standard_mode():
         ZapLine(line_freq=None, sfreq=250.0).fit(data)
 
 
+@pytest.mark.parametrize("adaptive", [False, True])
+@pytest.mark.parametrize("line_freq", [125.0, 150.0])
+def test_zapline_rejects_line_frequency_at_or_above_nyquist(
+    minimal_data, line_freq, adaptive
+):
+    """A line at or above sfreq / 2 is an error; one just below it is not."""
+    data = minimal_data["data"]
+    model = ZapLine(sfreq=250.0, line_freq=line_freq, adaptive=adaptive)
+    with pytest.raises(ValueError, match=rf"line_freq \({line_freq} Hz\).*125\.0 Hz"):
+        model.fit_transform(data)
+
+    ZapLine(sfreq=250.0, line_freq=124.9, n_select=1).fit(data)
+
+
+def test_zapline_harmonics_change_at_the_next_fit_and_not_before(minimal_data):
+    """transform uses the fitted harmonics until fit is called again."""
+    data = minimal_data["data"]
+    params = {"sfreq": 250.0, "line_freq": 50.0, "n_select": 1, "line_bandwidth": 1.0}
+    model = ZapLine(**params)
+    expected = model.fit(data).transform(data)
+
+    model.set_params(n_harmonics=1)
+    np.testing.assert_array_equal(model.transform(data), expected)
+
+    # Without a line frequency there is no residual to clean.
+    model.set_params(line_freq=None)
+    np.testing.assert_array_equal(model.transform(data), data)
+
+    model.set_params(line_freq=50.0)
+    np.testing.assert_array_equal(
+        model.fit_transform(data), ZapLine(**params, n_harmonics=1).fit_transform(data)
+    )
+    assert model.n_harmonics_ == 1
+
+
+def test_zapline_adaptive_without_a_line_ignores_an_earlier_fit(minimal_data):
+    """Adaptive mode that detects no line keeps nothing of an earlier standard fit."""
+    data = minimal_data["data"]
+    model = ZapLine(sfreq=250.0, line_freq=50.0, n_select=1).fit(data)
+    # The search range lies above Nyquist, so no line is detected.
+    model.set_params(
+        adaptive=True,
+        line_freq=None,
+        whiten=True,
+        adaptive_params={"fmin": 200.0, "fmax": 250.0},
+    )
+
+    np.testing.assert_array_equal(model.fit_transform(data[:3]), data[:3])
+    assert model.patterns_ is None
+    assert model.eigenvalues_ is None
+
+
 def test_zapline_whiten_handles_mixed_sensor_types(mixed_sensor_raw):
     """Whitening permits one joint ZapLine fit across mixed sensor units."""
     raw = mixed_sensor_raw

@@ -203,6 +203,33 @@ class ZapLine(DSS):
         self._mne_ch_names_ = None
         self._whitening_info_ = None
 
+    def set_params(self, **params):
+        """Set parameters, with the same effect as passing them to a new ZapLine.
+
+        Parameters
+        ----------
+        **params : dict
+            Estimator parameters.
+
+        Returns
+        -------
+        ZapLine
+            The estimator. Call fit again to update the fitted filters.
+        """
+        super().set_params(**params)
+        # The constructor converts these or derives them from the parameters.
+        new = type(self)(**self.get_params(deep=False))
+        for name in (
+            "sfreq",
+            "line_freq",
+            "adaptive_params",
+            "selection_threshold",
+            "bias",
+            "n_harmonics_",
+        ):
+            setattr(self, name, getattr(new, name))
+        return self
+
     @verbose
     def fit(
         self,
@@ -231,6 +258,8 @@ class ZapLine(DSS):
         ------
         RuntimeError
             If adaptive=True; use fit_transform instead.
+        ValueError
+            If line_freq is None, or at or above sfreq / 2.
         """
         if self.adaptive:
             raise RuntimeError(
@@ -238,6 +267,7 @@ class ZapLine(DSS):
                 "Use fit_transform() instead."
             )
         self._check_line_bandwidth()
+        self._check_line_freq()
 
         data, extracted_sfreq, _, orig_inst, _, ch_names = extract_data_from_mne(
             X,
@@ -359,11 +389,17 @@ class ZapLine(DSS):
         -------
         same type as X
             Cleaned data with the input layout.
+
+        Raises
+        ------
+        ValueError
+            If line_freq is at or above sfreq / 2.
         """
         callback = _validate_callback(callback)
         if not self.adaptive:
             return super().fit_transform(X, y=y, callback=callback, **fit_params)
         self._check_line_bandwidth()
+        self._check_line_freq()
 
         data, extracted_sfreq, mne_type, orig_inst, picks, ch_names = (
             extract_data_from_mne(
@@ -398,6 +434,8 @@ class ZapLine(DSS):
         else:
             data_work = data_cont
 
+        # Without a detected line no segment sets these: drop an earlier fit's.
+        self.patterns_ = self.eigenvalues_ = None
         res = self._run_adaptive(data_work, callback=callback)
         self.n_removed_ = res["n_removed"]
         if self.whiten:
@@ -443,7 +481,6 @@ class ZapLine(DSS):
 
         # 2. Setup (Rank)
         dss_rank = self.nkeep if self.nkeep is not None else self.rank
-        self.rank = dss_rank
 
         # 3. Call DSS fit on Residual
         if self.bias is None:
@@ -454,7 +491,9 @@ class ZapLine(DSS):
             self.n_removed_ = 0
             return
 
-        super()._fit_numpy(data_residual)
+        # set_params replaces the bias; transform needs the fitted harmonics.
+        self._fitted_harmonics_ = self.bias._harmonic_freqs
+        super()._fit_numpy(data_residual, rank=dss_rank)
         self.mixing_ = self.patterns_
 
         # Keep full DSS solution before truncating to removed components.
@@ -586,7 +625,7 @@ class ZapLine(DSS):
 
         # The smoother is linear and per channel: smooth the sources, not the data
         sources = self._line_part(
-            self._get_residual(self.filters_ @ data), self.bias._harmonic_freqs
+            self._get_residual(self.filters_ @ data), self._fitted_harmonics_
         )
         return data - self._artifact_mixing_ @ sources
 
@@ -595,6 +634,14 @@ class ZapLine(DSS):
         if self.line_bandwidth is None:
             return None
         return check_positive_real(self.line_bandwidth, name="line_bandwidth")
+
+    def _check_line_freq(self) -> None:
+        """Raise if line_freq is not below the Nyquist frequency."""
+        if self.line_freq is not None and self.line_freq >= self.sfreq / 2:
+            raise ValueError(
+                f"line_freq ({self.line_freq} Hz) must be below the Nyquist "
+                f"frequency ({self.sfreq / 2} Hz for sfreq={self.sfreq} Hz)."
+            )
 
     def _line_part(self, signal: np.ndarray, harmonics: np.ndarray) -> np.ndarray:
         """Zero the Fourier bins of signal outside the bands around harmonics."""
