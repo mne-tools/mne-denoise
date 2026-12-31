@@ -50,6 +50,18 @@ def test_iterative_dss_one_uses_alpha_and_beta_controls():
         assert source.shape == (X_whitened.shape[1],)
         assert_allclose(np.linalg.norm(weight), 1.0, atol=1e-10)
 
+    # With beta, relaxation turns the new filter to the side of the old one
+    w_init = np.eye(5)[0]
+    for denoiser, beta, side in (
+        (np.negative, None, -1),
+        (np.negative, 0.0, -1),
+        (np.zeros_like, -1.0, 1),
+    ):
+        weight, _, _, _ = iterative_dss_one(
+            X_whitened, denoiser, w_init=w_init, beta=beta, gamma=0.75, max_iter=1
+        )
+        assert np.sign(weight @ w_init) == side
+
 
 def test_iterative_dss_one_early_convergence_is_reported():
     """A loose tolerance reports convergence after the completed update."""
@@ -220,11 +232,24 @@ def test_iterative_dss_components_stay_distinct(method):
     _, found, _, _ = iterative_dss(data, np.zeros_like, 6, max_iter=2, random_state=0)
     assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
 
-    # Relaxation can cancel the filter
+    # Relaxation keeps the sources when beta flips the sign of the filter
     _, found, _, _ = iterative_dss(
         data, np.tanh, 6, beta=beta_tanh, gamma=0.5, max_iter=50, random_state=0
     )
     assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
+    assert np.abs(np.corrcoef(found, sources)[:6, 6:]).max(axis=1).min() > 0.99
+
+    # alpha scales the beta part too, also with one value per sample
+    kwargs = {"method": method, "max_iter": 5, "random_state": 0}
+    for alpha, step in (
+        (-1.0, lambda s: s - np.tanh(s)),
+        (lambda s: 1 / (1 + s**2), lambda s: (np.tanh(s) - s) / (1 + s**2)),
+    ):
+        _, expected, _, _ = iterative_dss(data, step, 6, **kwargs)
+        _, found, _, _ = iterative_dss(
+            data, np.tanh, 6, alpha=alpha, beta=-1.0, **kwargs
+        )
+        assert_allclose(found, expected, atol=1e-6)
 
 
 # =============================================================================
