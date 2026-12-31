@@ -1,0 +1,2 @@
+Fixed ``AdaptiveASR`` using windows shorter than 1.5 samples per channel. With the default
+``window_length``, results change when ``sfreq`` is below 3 times the number of channels.
