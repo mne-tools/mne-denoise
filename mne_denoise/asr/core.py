@@ -268,6 +268,7 @@ class ASR(BaseEstimator, TransformerMixin):
             raise ValueError("ASR.fit() does not support Evoked calibration data")
         sfreq = self._resolve_sfreq(sfreq)
         data_2d = np.asarray(data, dtype=np.float64)
+        mask = None
         if calibration_mask is not None:
             calibration_mask = np.asarray(calibration_mask, dtype=bool)
             if calibration_mask.shape != (data_2d.shape[1],):
@@ -275,13 +276,16 @@ class ASR(BaseEstimator, TransformerMixin):
                     "calibration_mask must have shape (n_times,), got "
                     f"{calibration_mask.shape}"
                 )
-            data_2d = data_2d[:, calibration_mask]
+            mask = calibration_mask
 
         if mne_type == "raw" and self.reject_by_annotation:
             good_mask = _create_good_sample_mask_from_mne(
                 orig_inst, self.skip_by_annotation
             )
-            data_2d = data_2d[:, good_mask]
+            mask = good_mask if mask is None else (mask & good_mask)
+
+        if mask is not None:
+            data_2d = data_2d[:, mask]
 
         self._warn_preprocessing_state(orig_inst, mne_type)
         state, cal_info = calibrate_asr(
