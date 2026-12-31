@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Artifact Subspace Reconstruction (ASR) &#8212; mne-denoise 0.0.4.dev21+g355b55753 documentation</title>
+    <title>Artifact Subspace Reconstruction (ASR) &#8212; mne-denoise 0.0.4.dev22+gfc8a52238 documentation</title>
   
   
   
@@ -44,7 +44,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=279f5713"></script>
+    <script src="_static/documentation_options.js?v=64ceaf75"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -67,7 +67,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev21+g355b55753" />
+  <meta name="docsearch:version" content="0.0.4.dev22+gfc8a52238" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -521,6 +521,11 @@ explicit calibration mask or array can supply a trusted period.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cutoff</span></code> is a multiplier in the calibrated component space. Lower values
 generally reconstruct more components, but its effect depends on calibration
 and processing settings.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">filter_kind</span></code> sets the filter used to detect artifacts; the output is not
+filtered. With <code class="docutils literal notranslate"><span class="pre">filter_kind=&quot;highpass&quot;</span></code> and, for example, <code class="docutils literal notranslate"><span class="pre">filter_freq=80</span></code>,
+detection depends mostly on high frequencies such as muscle, so a strong alpha
+burst is not treated as an artifact. Blinks can then be missed, especially if
+the data were low-passed below <code class="docutils literal notranslate"><span class="pre">filter_freq</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">method=&quot;standard&quot;</span></code> is the default. <code class="docutils literal notranslate"><span class="pre">&quot;riemannian_windowed&quot;</span></code> uses the
 windowed Riemannian backend; <code class="docutils literal notranslate"><span class="pre">&quot;riemannian&quot;</span></code> requires
 <code class="docutils literal notranslate"><span class="pre">experimental=True</span></code> <a class="footnote-reference brackets" href="#footcite-blum2019-riemannian-asr" id="id3" role="doc-noteref"><span class="fn-bracket">[</span>3<span class="fn-bracket">]</span></a>.</p></li>

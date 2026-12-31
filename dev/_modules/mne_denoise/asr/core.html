@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.asr.core &#8212; mne-denoise 0.0.4.dev21+g355b55753 documentation</title>
+    <title>mne_denoise.asr.core &#8212; mne-denoise 0.0.4.dev22+gfc8a52238 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=279f5713"></script>
+    <script src="../../../_static/documentation_options.js?v=64ceaf75"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev21+g355b55753" />
+  <meta name="docsearch:version" content="0.0.4.dev22+gfc8a52238" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -548,6 +548,9 @@
 <span class="sd">        Relative covariance eigenvalue floor.</span>
 <span class="sd">    filter_kind : {"none", "asr", "highpass"}, default="asr"</span>
 <span class="sd">        Filter used for statistics; reconstructed output uses the original data.</span>
+<span class="sd">    filter_freq : float or None, default=None</span>
+<span class="sd">        Corner frequency in Hz of the ``"highpass"`` statistics filter. None</span>
+<span class="sd">        uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.</span>
 <span class="sd">    window_criterion : float, int, or None, default=None</span>
 <span class="sd">        Optional final retained-sample criterion.</span>
 <span class="sd">    window_criterion_tolerances : tuple of float, default=(-np.inf, 7.0)</span>
@@ -625,6 +628,7 @@
         <span class="n">cov_estimator</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"geometric_median"</span><span class="p">,</span>
         <span class="n">regularization</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-8</span><span class="p">,</span>
         <span class="n">filter_kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"asr"</span><span class="p">,</span>
+        <span class="n">filter_freq</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">window_criterion</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">window_criterion_tolerances</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">),</span>
         <span class="n">lookahead</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -657,6 +661,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">cov_estimator</span> <span class="o">=</span> <span class="n">cov_estimator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">regularization</span> <span class="o">=</span> <span class="n">regularization</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">filter_kind</span> <span class="o">=</span> <span class="n">filter_kind</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">filter_freq</span> <span class="o">=</span> <span class="n">filter_freq</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">window_criterion</span> <span class="o">=</span> <span class="n">window_criterion</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">window_criterion_tolerances</span> <span class="o">=</span> <span class="n">window_criterion_tolerances</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">lookahead</span> <span class="o">=</span> <span class="n">lookahead</span>
@@ -765,6 +770,7 @@
             <span class="n">cov_estimator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cov_estimator</span><span class="p">,</span>
             <span class="n">regularization</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">regularization</span><span class="p">,</span>
             <span class="n">filter_kind</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">filter_kind</span><span class="p">,</span>
+            <span class="n">filter_freq</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">filter_freq</span><span class="p">,</span>
             <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">method</span><span class="p">,</span>
             <span class="n">max_mem_mb</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_mem_mb</span><span class="p">,</span>
             <span class="n">callback</span><span class="o">=</span><span class="n">callback</span><span class="p">,</span>
