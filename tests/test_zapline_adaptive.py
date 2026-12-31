@@ -282,7 +282,7 @@ def test_adaptive_segments_cover_recording_and_report_line_targets():
     data, sfreq = _nonstationary_line_data()
     zap = ZapLine(
         sfreq=sfreq,
-        line_freq=50.0,
+        line_freq=np.int64(50),
         adaptive=True,
         adaptive_params={"min_chunk_len": 20.0},
     )
