@@ -454,31 +454,20 @@ class DSS(BaseEstimator, TransformerMixin):
                 "Call fit_transform() for the per-segment adaptive pathway."
             )
 
-        if self.whiten:
-            # Joint multi-sensor decomposition: the whitener replaces the
-            # channel-wise normalization and the homogeneous-type isolation.
-            self._fit_whitened(X, weights=weights)
-            self.mixing_ = self.patterns_
-            logger.info(
-                "DSS: bias=%s, channels=%d, rank=%d, components=%d, action=%s.",
-                _bias_name(self.bias),
-                self.filters_.shape[1],
-                self.filters_.shape[0],
-                self.filters_.shape[0],
-                self.component_action,
-            )
-            return self
-
-        if self.normalize_input:
+        if self.normalize_input and not self.whiten:
             X_norm = self._normalize(X, fit=True)
         else:
             X_norm = X
 
         # Resolve smoothing (if configured)
-        self._smoother = _as_smoother(self.smooth)
+        self._smoother = None if self.whiten else _as_smoother(self.smooth)
 
+        if self.whiten:
+            # Joint multi-sensor decomposition: the whitener replaces the
+            # channel-wise normalization and the homogeneous-type isolation.
+            self._fit_whitened(X, weights=weights)
         # If smoothing is enabled, decompose and fit on the residual only
-        if self._smoother is not None:
+        elif self._smoother is not None:
             data, _, _, orig_inst, picks, ch_names = extract_data_from_mne(
                 X_norm,
                 ch_names=self._mne_ch_names_,
@@ -507,8 +496,9 @@ class DSS(BaseEstimator, TransformerMixin):
         self.mixing_ = self.patterns_
 
         # Automatic component selection
-        if self._effective_n_select() is not None and self.eigenvalues_ is not None:
-            self.n_selected_ = self.auto_select()
+        self.n_selected_ = (
+            self.auto_select() if self._effective_n_select() is not None else None
+        )
 
         logger.info(
             "DSS: bias=%s, channels=%d, rank=%d, components=%d, action=%s%s.",
