@@ -49,6 +49,7 @@ def calibrate_asr(
     cov_estimator: str = "geometric_median",
     regularization: float = 1e-8,
     filter_kind: str = "none",
+    filter_freq: float | None = None,
     method: str = "standard",
     max_mem_mb: int | None = 512,
     callback=None,
@@ -90,6 +91,9 @@ def calibrate_asr(
         Relative SPD eigenvalue floor.
     filter_kind : {"none", "asr", "highpass"}, default="none"
         Statistics-only filter.
+    filter_freq : float or None, default=None
+        Corner frequency in Hz of the ``"highpass"`` statistics filter. None
+        uses ``min(0.5, 0.1 * sfreq)``. Only valid with ``filter_kind="highpass"``.
     method : {"standard", "riemannian", "riemannian_windowed"}, default="standard"
         Covariance backend.
     max_mem_mb : int or None, default=512
@@ -167,7 +171,7 @@ def calibrate_asr(
         clean_sample_mask = np.ones(n_times, dtype=bool)
         X_calibration = X
 
-    filter_b, filter_a = _design_statistics_filter(sfreq, filter_kind)
+    filter_b, filter_a = _design_statistics_filter(sfreq, filter_kind, filter_freq)
     X_clean, filter_zi = _lfilter_channels(X_calibration, filter_b, filter_a)
     riemannian_info: dict[str, Any] = {}
     # Both Riemannian variants aggregate block covariances with Riemannian primitives

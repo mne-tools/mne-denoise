@@ -10,8 +10,13 @@ from scipy.linalg import toeplitz
 def _design_statistics_filter(
     sfreq: float,
     filter_kind: str,
+    filter_freq: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Design the requested ASR statistics filter."""
+    if filter_freq is not None:
+        if filter_kind != "highpass":
+            raise ValueError("filter_freq can only be set with filter_kind='highpass'")
+        return signal.butter(2, filter_freq, btype="highpass", fs=sfreq)
     if filter_kind == "none":
         return np.array([1.0]), np.array([1.0])
     if filter_kind not in ("asr", "highpass"):
