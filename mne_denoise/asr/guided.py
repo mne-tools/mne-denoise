@@ -501,8 +501,7 @@ class GuidedASR(ASR):
         if self.artifact_biases or self.preserve_biases:
             data_2d, _, _, _, _, _ = extract_data_from_mne(
                 X,
-                ch_names=self.ch_names_,
-                auto_pick=True,
+                ch_names=self.ch_names_ or self._picked_names(X),
                 concatenate_epochs=True,
             )
             data_2d = np.asarray(data_2d, dtype=np.float64)

@@ -393,7 +393,7 @@ class JugglerASR(ASR):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            ch_names=self._picked_names(fit_input),
             concatenate_epochs=True,
         )
         if mne_type == "evoked":

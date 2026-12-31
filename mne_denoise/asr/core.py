@@ -9,7 +9,12 @@ import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from .. import _mne
-from .._data import extract_data_from_mne, reconstruct_mne_object
+from .._data import (
+    _get_homogeneous_picks,
+    _mne_instance_types,
+    extract_data_from_mne,
+    reconstruct_mne_object,
+)
 from .._logging import logger, verbose
 from .._validation import check_channel_layout
 from ..progress import _emit_progress, _ProgressCallback, _validate_callback
@@ -62,7 +67,10 @@ class ASR(BaseEstimator, TransformerMixin):
     calibration : {"auto", "manual"}, default="auto"
         Whether to select clean calibration windows or use all supplied samples.
     picks : str, list of str, list of int, or None, default="eeg"
-        MNE channels to process. NumPy input uses all rows.
+        MNE channels to process; NumPy input uses all rows. None, or "eeg" without
+        EEG channels, takes the first of magnetometers, gradiometers, and EEG.
+        If picks selects several of these types, only the first is used, with a
+        warning.
     calibration_window_length : float, default=1.0
         Window length in seconds for automatic calibration selection.
     calibration_window_overlap : float, default=0.66
@@ -266,7 +274,7 @@ class ASR(BaseEstimator, TransformerMixin):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            ch_names=self._picked_names(fit_input),
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -416,7 +424,7 @@ class ASR(BaseEstimator, TransformerMixin):
         callback = _validate_callback(callback)
         self._check_is_fitted()
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            X, auto_pick=True
+            X, ch_names=self._picked_names(X)
         )
         sfreq = self._resolve_sfreq(sfreq, fitted=True)
         if not np.isclose(sfreq, self.sfreq_):
@@ -636,6 +644,19 @@ class ASR(BaseEstimator, TransformerMixin):
         raise ValueError(
             f"kind must be 'repair', 'rejection', or 'calibration', got {kind!r}"
         )
+
+    def _picked_names(self, X: Any) -> list[str] | None:
+        """Return the MNE channels named by picks, or None to choose automatically."""
+        if self.picks is None or not isinstance(X, _mne_instance_types()):
+            return None
+        if str(self.picks) == "eeg" and "eeg" not in X:
+            return None
+        # One sample per channel lets MNE resolve picks without copying the data.
+        layout = _mne.mne.EvokedArray(np.zeros((len(X.ch_names), 1)), X.info)
+        layout.pick(self.picks)
+        if sum(kind in layout for kind in ("mag", "grad", "eeg")) > 1:
+            layout.pick(_get_homogeneous_picks(layout))
+        return layout.ch_names
 
     def _resolve_sfreq(self, sfreq: float | None, fitted: bool = False) -> float:
         if sfreq is None:

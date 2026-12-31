@@ -271,7 +271,7 @@ class AdaptiveASR(ASR):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            ch_names=self._picked_names(fit_input),
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -401,7 +401,7 @@ class AdaptiveASR(ASR):
 
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             X,
-            auto_pick=True,
+            ch_names=self._picked_names(X),
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -500,7 +500,7 @@ class AdaptiveASR(ASR):
         callback = _validate_callback(callback)
         self._check_is_fitted()
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            X, auto_pick=True
+            X, ch_names=self._picked_names(X)
         )
         if mne_type == "evoked":
             raise ValueError("AdaptiveASR.transform() does not support Evoked data")
@@ -692,8 +692,7 @@ class AdaptiveASR(ASR):
             mw_mode=self.mw_mode,
         )
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            X,
-            auto_pick=True,
+            X, ch_names=self._picked_names(X)
         )
         if mne_type == "evoked":
             raise ValueError(
