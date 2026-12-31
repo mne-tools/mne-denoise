@@ -870,21 +870,17 @@ class AdaptiveASR(ASR):
         }
 
         full = np.asarray(data, dtype=np.float64).copy()
-        idx = slice(None) if picks is None else picks
         if mne_type == "raw" and self.reject_by_annotation:
-            sub = full[idx].copy()
-            sub[:, good_mask] = cleaned
-            sub[:, ~good_mask] = data_2d[:, ~good_mask]
-            full[idx] = sub
+            full[:, good_mask] = cleaned
         elif mne_type == "epochs":
             n_epochs = data.shape[0]
             n_times_ep = data.shape[2]
-            full[:, idx, :] = continuous_to_epochs(
+            full = continuous_to_epochs(
                 cleaned, (n_epochs, cleaned.shape[0], n_times_ep)
             )
         else:
-            full[idx, :] = cleaned
-        result = reconstruct_mne_object(full, orig_inst, mne_type)
+            full = cleaned
+        result = reconstruct_mne_object(full, orig_inst, mne_type, picks=picks)
         n_passed = sum(entry.get("status") == "passed" for entry in mw_diagnostics)
         logger.info(
             "AdaptiveASR: variant=mw, mode=sliding, %d window(s), "

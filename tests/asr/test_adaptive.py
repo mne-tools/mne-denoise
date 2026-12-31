@@ -373,6 +373,16 @@ def test_mw_sliding_single_window_equals_psp_fit_transform():
         f"relerr={relerr:.3e}"
     )
 
+    # MNE input: the EEG channels are cleaned, the stimulus channel is unchanged
+    mne = pytest.importorskip("mne")
+    stim = np.ones((1, data.shape[1]))
+    info = mne.create_info(len(data) + 1, sfreq, ["stim"] + ["eeg"] * len(data))
+    raw = mne.io.RawArray(np.vstack([stim, data]), info)
+    epochs = mne.make_fixed_length_epochs(raw, duration=5.0, preload=True)
+    expected = np.vstack([stim, cleaned_mw])
+    np.testing.assert_allclose(mw.fit_transform(raw).get_data(), expected)
+    np.testing.assert_allclose(np.hstack(mw.fit_transform(epochs).get_data()), expected)
+
 
 def _eeg(n_channels=8, n_times=8000, seed=0, bursts=5):
     rng = np.random.default_rng(seed)
