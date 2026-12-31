@@ -31,6 +31,10 @@ array layout documented by the API.
 - lambda_, n_iter, and tol control regularization and convergence.
   sigma_source="evoked" estimates epoched noise from the trial average;
   "trials" uses concatenated trials.
+- Channel means are removed only to estimate the noise; the operator is applied
+  to the data as given.
+- Fit averages on an interval that includes the baseline: a shift that is
+  constant over the whole interval is not counted as noise.
 - The fitted operator_, sigmas_, convergence_, and best_channel_ are useful
   diagnostics. The selected reference index is returned by
   compute_sound_ref_best.

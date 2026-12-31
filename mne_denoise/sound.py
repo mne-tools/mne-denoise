@@ -63,7 +63,7 @@ def _validate_sound_inputs(
     n_iter: int,
     min_channels: int,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Validate SOUND data and lead-field inputs."""
+    """Validate SOUND inputs and return centered data and the lead field."""
     data = np.asarray(data, dtype=float)
     if data.ndim != 2:
         raise ValueError(f"data must be 2D, got shape {data.shape}.")
@@ -96,11 +96,13 @@ def _validate_sound_inputs(
         raise ValueError(f"SOUND requires at least {min_channels} channels{suffix}.")
     if n_times == 0:
         raise ValueError("data must contain at least one sample.")
+    data = data - data[:, :1]  # the mean alone leaves rounding in constant channels
     if not np.any(data):
         raise ValueError(
             "All channels have a zero noise estimate because the data are "
-            "all-zero; SOUND cannot be fitted."
+            "constant or all-zero; SOUND cannot be fitted."
         )
+    data -= data.mean(axis=1, keepdims=True)
     return data, leadfield
 
 
@@ -326,7 +328,8 @@ def compute_sound_ref_best(
 
     best = int(np.argmin(_ddwiener(data)))
     keep = np.array([i for i in range(n_channels) if i != best])
-    data_ref = (data - data[best])[keep]
+    data_ref = data[keep]
+    data_ref -= data[best]
     lf_ref = (leadfield - leadfield[best])[keep]
     lf_avg = leadfield - leadfield.mean(axis=0, keepdims=True)
 
