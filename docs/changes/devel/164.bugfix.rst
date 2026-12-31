@@ -1,0 +1,2 @@
+Fixed ``AdaptiveASR.fit_transform`` with ``mw_mode="sliding"`` returning the cleaned
+``calibration`` data instead of ``X``: it now raises a ``ValueError``.

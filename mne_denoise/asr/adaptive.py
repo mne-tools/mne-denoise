@@ -623,7 +623,7 @@ class AdaptiveASR(ASR):
         y : None, default=None
             Ignored for scikit-learn compatibility.
         calibration : Raw, Epochs, or ndarray, default=None
-            Optional separate calibration data.
+            Optional separate calibration data. Not accepted with mw_mode="sliding".
         return_diagnostics : bool, default=False
             If true, return (cleaned, diagnostics).
         callback : callable or None, default=None
@@ -640,9 +640,13 @@ class AdaptiveASR(ASR):
         """
         callback = _validate_callback(callback)
         if self.variant == "mw" and self.mw_mode == "sliding":
+            if calibration is not None:
+                raise ValueError(
+                    "calibration cannot be used with mw_mode='sliding', which "
+                    "calibrates each window on itself; use mw_mode='final_state'."
+                )
             return self._fit_transform_mw_sliding(
                 X,
-                calibration=calibration,
                 return_diagnostics=return_diagnostics,
                 callback=callback,
             )
@@ -656,7 +660,6 @@ class AdaptiveASR(ASR):
     def _fit_transform_mw_sliding(
         self,
         X: BaseRaw | BaseEpochs | np.ndarray,
-        calibration: BaseRaw | BaseEpochs | np.ndarray | None = None,
         return_diagnostics: bool = False,
         callback: _ProgressCallback | None = None,
     ) -> Any:
@@ -688,9 +691,8 @@ class AdaptiveASR(ASR):
             mw_window_length=self.mw_window_length,
             mw_mode=self.mw_mode,
         )
-        fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            fit_input,
+            X,
             auto_pick=True,
         )
         if mne_type == "evoked":
