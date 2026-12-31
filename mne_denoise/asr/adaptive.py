@@ -623,7 +623,7 @@ class AdaptiveASR(ASR):
         y : None, default=None
             Ignored for scikit-learn compatibility.
         calibration : Raw, Epochs, or ndarray, default=None
-            Optional separate calibration data.
+            Optional separate calibration data. Not accepted with mw_mode="sliding".
         return_diagnostics : bool, default=False
             If true, return (cleaned, diagnostics).
         callback : callable or None, default=None
