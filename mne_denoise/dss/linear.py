@@ -308,7 +308,7 @@ class DSS(BaseEstimator, TransformerMixin):
     filters_ : ndarray, shape (n_components, n_channels)
         Fitted spatial filters.
     patterns_ : ndarray, shape (n_channels, n_components)
-        Fitted spatial patterns.
+        Fitted spatial patterns, in the units of the data.
     eigenvalues_ : ndarray, shape (n_components,)
         Fitted DSS scores.
     mean_ : ndarray, shape (n_channels, 1)
@@ -502,6 +502,12 @@ class DSS(BaseEstimator, TransformerMixin):
         else:
             raise TypeError(f"Unsupported input type: {type(X_norm)}")
 
+        if self.normalize_input and not self.whiten:
+            # Store the fitted state in the units of the data
+            self.mean_ = self.mean_ * self.channel_norms_[:, np.newaxis]
+            self.filters_ = self.filters_ / self.channel_norms_
+            self.patterns_ = self.patterns_ * self.channel_norms_[:, np.newaxis]
+
         # Compute mixing matrix
         # self.patterns_ from compute_dss already satisfy X = P @ S
         self.mixing_ = self.patterns_
@@ -649,6 +655,15 @@ class DSS(BaseEstimator, TransformerMixin):
             mne_type,
             picks=picks,
         )
+
+    def _apply_smoother(self, data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return data and its smooth part, smoothed at the scale used in fit."""
+        if not self.normalize_input or self.whiten:
+            return data, self._smoother.apply(data)
+        data = self._normalize(data)
+        smooth = self._smoother.apply(data)
+        scale = self.channel_norms_.reshape((-1,) + (1,) * (data.ndim - 1))
+        return data * scale, smooth * scale
 
     def _apply_bias(self, data: np.ndarray) -> np.ndarray:
         """Apply bias function to data."""
@@ -905,23 +920,17 @@ class DSS(BaseEstimator, TransformerMixin):
         if self.filters_ is None:
             raise RuntimeError("DSS not fitted. Call fit() first.")
 
-        if self.normalize_input and not self.whiten:
-            # Apply normalization using fitted norms
-            X_in = self._normalize(X, fit=False)
-        else:
-            X_in = X
-
         # Helper to extract data
         # DSS internal convention for Epochs: (n_channels, n_times, n_epochs)
         data, _, mne_type, _, picks, _ = extract_data_from_mne(
-            X_in,
+            X,
             ch_names=getattr(self, "_mne_ch_names_", None),
             channel_first_epochs=True,
         )
 
         # If smoothing is enabled, project the residual (not full data)
         if self._smoother is not None:
-            data_smooth = self._smoother.apply(data)
+            data, data_smooth = self._apply_smoother(data)
             data_for_dss = data - data_smooth
         else:
             data_smooth = None
@@ -976,13 +985,6 @@ class DSS(BaseEstimator, TransformerMixin):
         # Reshape to original
         if len(orig_shape) == 3:
             rec = rec.reshape(orig_shape)  # (n_ch, n_times, n_epochs)
-
-        # De-normalization
-        if self.normalize_input and not self.whiten:
-            if len(orig_shape) == 3:  # (n_ch, n_times, n_epochs)
-                rec = rec * self.channel_norms_[:, np.newaxis, np.newaxis]
-            else:  # (n_ch, n_times)
-                rec = rec * self.channel_norms_[:, np.newaxis]
 
         # Prepare for reconstruction (transpose back if needed)
         if mne_type == "epochs":
@@ -1069,15 +1071,6 @@ class DSS(BaseEstimator, TransformerMixin):
             rec = np.transpose(rec_internal, (2, 0, 1))
         else:
             rec = rec_internal
-
-        if self.normalize_input and not self.whiten:
-            # rec is (n_epochs, n_ch, n_times) OR (n_ch, n_times, n_epochs) OR (n_ch, n_times)
-            if is_epochs_mne:
-                rec = rec * self.channel_norms_[np.newaxis, :, np.newaxis]
-            elif rec.ndim == 3:  # (n_ch, n_times, n_epochs)
-                rec = rec * self.channel_norms_[:, np.newaxis, np.newaxis]
-            else:  # (n_ch, n_times)
-                rec = rec * self.channel_norms_[:, np.newaxis]
 
         return rec
 
@@ -1396,7 +1389,7 @@ class DSS(BaseEstimator, TransformerMixin):
 
         # Smoothing decomposition (if configured)
         if fitted_dss._smoother is not None:
-            data_smooth = fitted_dss._smoother.apply(data)
+            data, data_smooth = fitted_dss._apply_smoother(data)
             data_residual = data - data_smooth
         else:
             data_smooth = np.zeros_like(data)
