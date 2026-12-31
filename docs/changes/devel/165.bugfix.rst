@@ -1,0 +1,2 @@
+Fixed ``AdaptiveASR`` with ``mw_mode="sliding"`` crashing on MNE input with channels it does
+not clean, such as a stimulus channel: they are now returned unchanged.
