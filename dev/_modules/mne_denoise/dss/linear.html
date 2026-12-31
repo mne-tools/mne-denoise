@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.dss.linear &#8212; mne-denoise 0.0.4.dev24+gfbe472e14 documentation</title>
+    <title>mne_denoise.dss.linear &#8212; mne-denoise 0.0.4.dev25+ge2197da0b documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=13a5aa4d"></script>
+    <script src="../../../_static/documentation_options.js?v=93ce82aa"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev24+gfbe472e14" />
+  <meta name="docsearch:version" content="0.0.4.dev25+ge2197da0b" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -921,31 +921,20 @@
                 <span class="s2">"Call fit_transform() for the per-segment adaptive pathway."</span>
             <span class="p">)</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">whiten</span><span class="p">:</span>
-            <span class="c1"># Joint multi-sensor decomposition: the whitener replaces the</span>
-            <span class="c1"># channel-wise normalization and the homogeneous-type isolation.</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_whitened</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">mixing_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">patterns_</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-                <span class="s2">"DSS: bias=</span><span class="si">%s</span><span class="s2">, channels=</span><span class="si">%d</span><span class="s2">, rank=</span><span class="si">%d</span><span class="s2">, components=</span><span class="si">%d</span><span class="s2">, action=</span><span class="si">%s</span><span class="s2">."</span><span class="p">,</span>
-                <span class="n">_bias_name</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">),</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">filters_</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">filters_</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">filters_</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">component_action</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="bp">self</span>
-
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalize_input</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalize_input</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">whiten</span><span class="p">:</span>
             <span class="n">X_norm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">fit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">X_norm</span> <span class="o">=</span> <span class="n">X</span>
 
         <span class="c1"># Resolve smoothing (if configured)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="o">=</span> <span class="n">_as_smoother</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">smooth</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">whiten</span> <span class="k">else</span> <span class="n">_as_smoother</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">smooth</span><span class="p">)</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">whiten</span><span class="p">:</span>
+            <span class="c1"># Joint multi-sensor decomposition: the whitener replaces the</span>
+            <span class="c1"># channel-wise normalization and the homogeneous-type isolation.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_whitened</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span>
         <span class="c1"># If smoothing is enabled, decompose and fit on the residual only</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">data</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">orig_inst</span><span class="p">,</span> <span class="n">picks</span><span class="p">,</span> <span class="n">ch_names</span> <span class="o">=</span> <span class="n">extract_data_from_mne</span><span class="p">(</span>
                 <span class="n">X_norm</span><span class="p">,</span>
                 <span class="n">ch_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_mne_ch_names_</span><span class="p">,</span>
@@ -974,8 +963,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">mixing_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">patterns_</span>
 
         <span class="c1"># Automatic component selection</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_n_select</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">eigenvalues_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">n_selected_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">auto_select</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_selected_</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">auto_select</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_n_select</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
 
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
             <span class="s2">"DSS: bias=</span><span class="si">%s</span><span class="s2">, channels=</span><span class="si">%d</span><span class="s2">, rank=</span><span class="si">%d</span><span class="s2">, components=</span><span class="si">%d</span><span class="s2">, action=</span><span class="si">%s%s</span><span class="s2">."</span><span class="p">,</span>
