@@ -749,8 +749,13 @@ class DSS(BaseEstimator, TransformerMixin):
         sources_cov = self.filters_ @ baseline_cov.data @ self.filters_.T
         self.explained_variance_ = np.diag(sources_cov)
 
-    def _fit_numpy(self, X: np.ndarray, weights: np.ndarray | None = None) -> None:
-        """Fit using numpy arrays."""
+    def _fit_numpy(
+        self,
+        X: np.ndarray,
+        weights: np.ndarray | None = None,
+        rank: int | None = None,
+    ) -> None:
+        """Fit using numpy arrays, with ``rank`` in place of ``self.rank`` if given."""
         self._fit_mean(X, weights)
         biased_X = self._apply_bias(X)
 
@@ -762,10 +767,10 @@ class DSS(BaseEstimator, TransformerMixin):
         biased_cov = compute_covariance(biased_X, method=method, weights=weights, **kws)
 
         # Use rank if provided (compute from covariance if not)
-        rank = None
-        if self.rank is not None and isinstance(self.rank, int):
+        if rank is None:
             rank = self.rank
-            # If rank is a dict (MNE style), ignore for numpy
+        if not isinstance(rank, int | np.integer):
+            rank = None  # If rank is a dict (MNE style), ignore for numpy
 
         self.filters_, self.patterns_, self.eigenvalues_ = compute_dss(
             covariance_baseline=baseline_cov,
@@ -824,7 +829,7 @@ class DSS(BaseEstimator, TransformerMixin):
         baseline_cov = compute_covariance(data_w, method=method, weights=weights, **kws)
         biased_cov = compute_covariance(biased_w, method=method, weights=weights, **kws)
 
-        rank = self.rank if isinstance(self.rank, int) else None
+        rank = self.rank if isinstance(self.rank, int | np.integer) else None
         filters_w, patterns_w, self.eigenvalues_ = compute_dss(
             baseline_cov,
             biased_cov,
@@ -1352,7 +1357,7 @@ class DSS(BaseEstimator, TransformerMixin):
             max_prop_remove=None,
             min_select=0,
             # A dict rank is an MNE-object concept; segments are plain arrays.
-            rank=self.rank if isinstance(self.rank, int | type(None)) else None,
+            rank=self.rank if isinstance(self.rank, int | np.integer) else None,
             # The adaptive parent owns the aggregate report; segment clones
             # are numerical helpers and must not emit duplicate DSS INFO.
             verbose="WARNING",

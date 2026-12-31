@@ -148,8 +148,8 @@ class ZapLine(DSS):
         line_bandwidth: float | None = None,
         verbose: bool | str | int | None = None,
     ):
-        self.sfreq = float(sfreq)
-        self.line_freq = float(line_freq) if line_freq is not None else None
+        self.sfreq = sfreq
+        self.line_freq = line_freq
         self.n_harmonics = n_harmonics
         self.nfft = nfft
         self.nkeep = nkeep
@@ -157,27 +157,11 @@ class ZapLine(DSS):
         self.knee_rel_floor = knee_rel_floor
         self.knee_min_ratio = knee_min_ratio
         self.line_bandwidth = line_bandwidth
-        self.adaptive_params = adaptive_params if adaptive_params is not None else {}
+        self.adaptive_params = adaptive_params
         self.verbose = verbose
 
-        # Initialize DSS Bias immediately if line_freq is known and valid
-        if self.line_freq is not None and self.line_freq > 0:
-            self.bias = LineNoiseBias(
-                freq=self.line_freq,
-                sfreq=self.sfreq,
-                method="fft",
-                n_harmonics=self.n_harmonics,
-                nfft=self.nfft,
-                overlap=0.5,
-            )
-            self.n_harmonics_ = self.bias.n_harmonics
-        else:
-            self.bias = None
-            self.n_harmonics_ = None
-
-        # Initialize DSS parent with our bias
         super().__init__(
-            bias=self.bias,
+            bias=None,
             n_components=None,
             rank=rank,
             reg=reg,
@@ -197,6 +181,7 @@ class ZapLine(DSS):
             verbose=verbose,
         )
 
+        self.n_harmonics_ = None
         self.n_removed_ = None
         self._target_freq_ = None
         self.adaptive_results_ = None
@@ -232,6 +217,8 @@ class ZapLine(DSS):
         ------
         RuntimeError
             If adaptive=True; use fit_transform instead.
+        ValueError
+            If line_freq is None, or at or above sfreq / 2.
         """
         if self.adaptive:
             raise RuntimeError(
@@ -239,6 +226,7 @@ class ZapLine(DSS):
                 "Use fit_transform() instead."
             )
         self._check_line_bandwidth()
+        self._check_line_freq()
 
         data, extracted_sfreq, _, orig_inst, _, ch_names = extract_data_from_mne(
             X,
@@ -360,11 +348,17 @@ class ZapLine(DSS):
         -------
         same type as X
             Cleaned data with the input layout.
+
+        Raises
+        ------
+        ValueError
+            If line_freq is at or above sfreq / 2.
         """
         callback = _validate_callback(callback)
         if not self.adaptive:
             return super().fit_transform(X, y=y, callback=callback, **fit_params)
         self._check_line_bandwidth()
+        self._check_line_freq()
 
         data, extracted_sfreq, mne_type, orig_inst, picks, ch_names = (
             extract_data_from_mne(
@@ -399,6 +393,8 @@ class ZapLine(DSS):
         else:
             data_work = data_cont
 
+        # Without a detected line no segment sets these: drop an earlier fit's.
+        self.patterns_ = self.eigenvalues_ = None
         res = self._run_adaptive(data_work, callback=callback)
         self.n_removed_ = res["n_removed"]
         if self.whiten:
@@ -444,10 +440,9 @@ class ZapLine(DSS):
 
         # 2. Setup (Rank)
         dss_rank = self.nkeep if self.nkeep is not None else self.rank
-        self.rank = dss_rank
 
         # 3. Call DSS fit on Residual
-        if self.bias is None:
+        if self.line_freq <= 0:
             self.filters_ = np.zeros((0, data.shape[0]))
             self.patterns_ = np.zeros((data.shape[0], 0))
             self._artifact_mixing_ = np.zeros((data.shape[0], 0))
@@ -455,7 +450,17 @@ class ZapLine(DSS):
             self.n_removed_ = 0
             return
 
-        super()._fit_numpy(data_residual)
+        self.bias = LineNoiseBias(
+            freq=self.line_freq,
+            sfreq=self.sfreq,
+            method="fft",
+            n_harmonics=self.n_harmonics,
+            nfft=self.nfft,
+            overlap=0.5,
+        )
+        self.n_harmonics_ = self.bias.n_harmonics
+        self.selection_threshold = self.threshold
+        super()._fit_numpy(data_residual, rank=dss_rank)
         self.mixing_ = self.patterns_
 
         # Keep full DSS solution before truncating to removed components.
@@ -597,6 +602,14 @@ class ZapLine(DSS):
             return None
         return check_positive_real(self.line_bandwidth, name="line_bandwidth")
 
+    def _check_line_freq(self) -> None:
+        """Raise if line_freq is not below the Nyquist frequency."""
+        if self.line_freq is not None and self.line_freq >= self.sfreq / 2:
+            raise ValueError(
+                f"line_freq ({self.line_freq} Hz) must be below the Nyquist "
+                f"frequency ({self.sfreq / 2} Hz for sfreq={self.sfreq} Hz)."
+            )
+
     def _line_part(self, signal: np.ndarray, harmonics: np.ndarray) -> np.ndarray:
         """Zero the Fourier bins of signal outside the bands around harmonics."""
         half_width = self._check_line_bandwidth()
@@ -712,7 +725,7 @@ class ZapLine(DSS):
     ) -> dict:
         """Run the adaptive ZapLine processing path."""
         n_channels, n_times = data.shape
-        params = self.adaptive_params.copy()
+        params = self.adaptive_params or {}
 
         # Extract params with defaults
         fmin = params.get("fmin", 17.0)
@@ -727,7 +740,7 @@ class ZapLine(DSS):
             logger.debug("ZapLine adaptive frequency detection started.")
             line_freqs = find_noise_freqs(data, self.sfreq, fmin=fmin, fmax=fmax)
             logger.debug("ZapLine adaptive frequencies detected: %s.", line_freqs)
-        elif isinstance(line_freqs, int | float):
+        else:
             line_freqs = [float(line_freqs)]
 
         # Quick exit if nothing to clean
@@ -834,12 +847,12 @@ class ZapLine(DSS):
 
     def _process_segment(self, chunk: np.ndarray, start: int = 0) -> dict:
         """Clean one segment with the ZapLine spectral-QA retry loop (``start`` unused)."""
-        params = self.adaptive_params
+        params = self.adaptive_params or {}
         n_remove_params = params.get("n_remove_params", {})
         qa_params = params.get("qa_params", {})
         hybrid_fallback = params.get("hybrid_fallback", False)
 
-        sigma_init = n_remove_params.get("sigma", self.selection_threshold)
+        sigma_init = n_remove_params.get("sigma", self.threshold)
         min_remove = n_remove_params.get("min_remove", self.min_select)
         max_prop_remove = n_remove_params.get("max_prop", self.max_prop_remove)
 
