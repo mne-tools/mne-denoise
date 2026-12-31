@@ -30,7 +30,8 @@ state, `transform` applies it without mutating the input, and
 - `filter_kind` sets the filter used to detect artifacts; the output is not
   filtered. With `filter_kind="highpass"` and, for example, `filter_freq=80`,
   detection depends mostly on high frequencies such as muscle, so a strong alpha
-  burst is not treated as an artifact.
+  burst is not treated as an artifact. Blinks can then be missed, especially if
+  the data were low-passed below `filter_freq`.
 - `method="standard"` is the default. `"riemannian_windowed"` uses the
   windowed Riemannian backend; `"riemannian"` requires
   `experimental=True` {footcite:p}`blum2019_riemannian_asr`.
