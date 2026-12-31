@@ -38,6 +38,14 @@ def test_process_asr_reduces_synthetic_bursts(synthetic_burst_data, method):
     after = np.var(cleaned[:, burst_mask] - brain[:, burst_mask])
     assert after < before
 
+    # rejected components stay out of the inverse with many channels
+    rng = np.random.default_rng(1)
+    data = rng.standard_normal((32, 32)) @ rng.standard_normal((32, 3000))
+    state, _ = calibrate_asr(data, sfreq, calibration="manual")
+    data[:3, 1500:1700] *= 100.0
+    cleaned, _ = process_asr(data, sfreq, state, method=method)
+    assert np.abs(cleaned).max() <= np.abs(data).max()
+
 
 def test_process_asr_identity_path_emits_no_progress(synthetic_burst_data):
     """The continuous identity path has no reconstruction updates."""
