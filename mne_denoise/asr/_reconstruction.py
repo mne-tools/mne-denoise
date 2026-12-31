@@ -877,7 +877,6 @@ def _process_adaptive_chunk(
     sig = _append_streaming_tail(X, lookahead_samples)
     # Convert parametric max_dims limits into fixed rank tolerances
     max_bad = _resolve_max_dims_padded(max_dims, n_channels)
-    win_len = int(_round_half_up(window_length * sfreq))
     n_stream_input = sig.shape[1]
     if max_bad <= 0:
         diagnostics = _empty_process_diagnostics(n_times)
