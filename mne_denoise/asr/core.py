@@ -273,20 +273,9 @@ class ASR(BaseEstimator, TransformerMixin):
             raise ValueError("ASR.fit() does not support Evoked calibration data")
         sfreq = self._resolve_sfreq(sfreq)
         data_2d = np.asarray(data, dtype=np.float64)
-        if calibration_mask is not None:
-            calibration_mask = np.asarray(calibration_mask, dtype=bool)
-            if calibration_mask.shape != (data_2d.shape[1],):
-                raise ValueError(
-                    "calibration_mask must have shape (n_times,), got "
-                    f"{calibration_mask.shape}"
-                )
-            data_2d = data_2d[:, calibration_mask]
-
-        if mne_type == "raw" and self.reject_by_annotation:
-            good_mask = _create_good_sample_mask_from_mne(
-                orig_inst, self.skip_by_annotation
-            )
-            data_2d = data_2d[:, good_mask]
+        data_2d = self._select_calibration_samples(
+            data_2d, calibration_mask, orig_inst, mne_type
+        )
 
         self._warn_preprocessing_state(orig_inst, mne_type)
         state, cal_info = calibrate_asr(
@@ -823,6 +812,24 @@ class ASR(BaseEstimator, TransformerMixin):
             del self.rejection_window_remove_mask_
             del self.fraction_retained_after_window_rejection_
             del self.fraction_rejected_after_window_rejection_
+
+    def _select_calibration_samples(
+        self, data: np.ndarray, calibration_mask, orig_inst: Any, mne_type: str
+    ) -> np.ndarray:
+        """Return the samples kept by calibration_mask and by the annotations."""
+        if calibration_mask is None:
+            calibration_mask = np.ones(data.shape[1], dtype=bool)
+        calibration_mask = np.asarray(calibration_mask, dtype=bool)
+        if calibration_mask.shape != (data.shape[1],):
+            raise ValueError(
+                "calibration_mask must have shape (n_times,), got "
+                f"{calibration_mask.shape}"
+            )
+        if mne_type == "raw" and self.reject_by_annotation:
+            calibration_mask = calibration_mask & _create_good_sample_mask_from_mne(
+                orig_inst, self.skip_by_annotation
+            )
+        return data[:, calibration_mask]
 
     def _warn_preprocessing_state(self, inst: Any, mne_type: str) -> None:
         """Warn when MNE preprocessing metadata may affect ASR."""

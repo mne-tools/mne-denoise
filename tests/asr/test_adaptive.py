@@ -414,6 +414,20 @@ def test_adaptive_partial_fit_calibration_mask():
     aasr.partial_fit(X[:, 4000:], calibration_mask=mask)
     assert aasr.calibration_mask_kind_ == "window"
 
+    # calibration_mask is combined with the annotations
+    mne = pytest.importorskip("mne")
+    raw = mne.io.RawArray(X[:, 4000:], mne.create_info(8, SFREQ, "eeg"))
+    raw.set_annotations(mne.Annotations(4.0, 1.0, "BAD_motion"))
+    keep = mask.copy()
+    keep[1000:1250] = False
+    kept = raw.get_data()[:, keep]
+    aasr = AdaptiveASR(sfreq=SFREQ, verbose=False).fit(raw, calibration_mask=mask)
+    expected = AdaptiveASR(sfreq=SFREQ, verbose=False).fit(kept)
+    assert_allclose(aasr.T_, expected.T_)
+    aasr.partial_fit(raw, calibration_mask=mask)
+    expected.partial_fit(kept)
+    assert_allclose(aasr.T_, expected.T_)
+
 
 def test_adaptive_partial_fit_short_chunk_is_atomic():
     """An incomplete update segment must not mutate the fitted adaptive state."""

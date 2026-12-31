@@ -280,19 +280,9 @@ class AdaptiveASR(ASR):
             )
         sfreq = self._resolve_sfreq(sfreq)
         data_2d = np.asarray(data, dtype=np.float64)
-        if calibration_mask is not None:
-            calibration_mask = np.asarray(calibration_mask, dtype=bool)
-            if calibration_mask.shape != (data_2d.shape[1],):
-                raise ValueError(
-                    "calibration_mask must have shape (n_times,), got "
-                    f"{calibration_mask.shape}"
-                )
-            data_2d = data_2d[:, calibration_mask]
-        if mne_type == "raw" and self.reject_by_annotation:
-            good_mask = _create_good_sample_mask_from_mne(
-                orig_inst, self.skip_by_annotation
-            )
-            data_2d = data_2d[:, good_mask]
+        data_2d = self._select_calibration_samples(
+            data_2d, calibration_mask, orig_inst, mne_type
+        )
 
         self._warn_preprocessing_state(orig_inst, mne_type)
 
@@ -425,19 +415,9 @@ class AdaptiveASR(ASR):
         )
         self._warn_preprocessing_state(orig_inst, mne_type)
         data_2d = np.asarray(data, dtype=np.float64)
-        if calibration_mask is not None:
-            calibration_mask = np.asarray(calibration_mask, dtype=bool)
-            if calibration_mask.shape != (data_2d.shape[1],):
-                raise ValueError(
-                    "calibration_mask must have shape (n_times,), got "
-                    f"{calibration_mask.shape}"
-                )
-            data_2d = data_2d[:, calibration_mask]
-        if mne_type == "raw" and self.reject_by_annotation:
-            good_mask = _create_good_sample_mask_from_mne(
-                orig_inst, self.skip_by_annotation
-            )
-            data_2d = data_2d[:, good_mask]
+        data_2d = self._select_calibration_samples(
+            data_2d, calibration_mask, orig_inst, mne_type
+        )
 
         update_info = self._update_adaptive_state(data_2d, sfreq)
         self.adaptive_update_history_.append(update_info)

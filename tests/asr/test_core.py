@@ -145,6 +145,14 @@ def test_asr_raw_bad_annotations_are_preserved(synthetic_burst_data):
         raw.get_data()[:, bad_start:bad_stop],
     )
 
+    # calibration_mask is combined with the annotations
+    mask = np.arange(data.shape[1]) >= 250
+    keep = mask.copy()
+    keep[bad_start:bad_stop] = False
+    asr = ASR(sfreq=sfreq, verbose=False).fit(raw, calibration_mask=mask)
+    expected = ASR(sfreq=sfreq, verbose=False).fit(data[:, keep])
+    np.testing.assert_allclose(asr.T_, expected.T_)
+
 
 def test_asr_window_criterion_exposes_rejection_samples(synthetic_burst_data):
     """Optional final window rejection exposes retained-sample masks."""
