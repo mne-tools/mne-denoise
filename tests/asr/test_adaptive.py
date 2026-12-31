@@ -361,6 +361,8 @@ def test_mw_sliding_single_window_equals_psp_fit_transform():
         verbose=False,
     )
     cleaned_mw = mw.fit_transform(data)
+    with pytest.raises(ValueError, match="calibration cannot be used"):
+        mw.fit_transform(data, calibration=data)
 
     psp = AdaptiveASR(sfreq=sfreq, cutoff=20.0, variant="psp", verbose=False)
     cleaned_psp = psp.fit_transform(data)
