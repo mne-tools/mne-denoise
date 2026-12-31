@@ -769,6 +769,19 @@ def _make_small_adaptive_dss_case():
     return data, sfreq, bias, segmenter
 
 
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"whiten": True}, {"adaptive": True, "component_action": "subtract"}],
+)
+def test_dss_accepts_a_numpy_integer_rank(params):
+    """A NumPy integer rank limits the components like an int."""
+    data, _, bias, segmenter = _make_small_adaptive_dss_case()
+    dss = DSS(bias, rank=np.int64(2), segmenter=segmenter, **params)
+    dss.fit_transform(data)
+
+    assert len(dss.filters_) == 2
+
+
 class TestSegmentedDSS:
     """Tests for DSS with adaptive=True."""
 

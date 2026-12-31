@@ -524,6 +524,10 @@ def test_adaptive_asr_psw_updates_and_reduces_bursts(synthetic_burst_data):
     after = np.var(cleaned[:, burst_mask] - brain[:, burst_mask])
     assert after < before
 
+    asr.window_length = 0.04  # 10 samples, below the minimum of 1.5 * 8 channels
+    asr.transform(data)
+    assert asr.diagnostics_["window_length_samples"] == 12
+
 
 def test_adaptive_asr_reset_process_state_is_reproducible(synthetic_burst_data):
     """Resetting adaptive process state restores deterministic replay."""
