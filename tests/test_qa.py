@@ -176,6 +176,9 @@ def test_channel_variance_ratio_aggregates_epochs_and_channels():
     np.testing.assert_allclose(
         channel_variance_ratio(before_3d, after_3d), [0.05, 0.05]
     )
+    # Magnetometers in tesla
+    ratio = channel_variance_ratio(1e-12 * before_2d, 1e-12 * after_2d)
+    np.testing.assert_allclose(ratio, channel_variance_ratio(before_2d, after_2d))
 
 
 def test_compute_all_qa_metrics_returns_aggregated_public_metrics():

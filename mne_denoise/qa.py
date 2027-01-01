@@ -531,10 +531,10 @@ def channel_variance_ratio(
     Returns
     -------
     ndarray, shape (n_channels,)
-        Variance ratio pooled over time, or epochs and time. Zero denominators are
-        replaced with machine epsilon.
+        Variance ratio pooled over time, or epochs and time. Denominators are at
+        least 1e-30.
     """
     axis = (0, 2) if data_before.ndim == 3 else 1
     var_before = np.var(data_before, axis=axis)
     var_after = np.var(data_after, axis=axis)
-    return var_after / np.maximum(var_before, np.finfo(float).eps)
+    return var_after / np.maximum(var_before, _EPS)
