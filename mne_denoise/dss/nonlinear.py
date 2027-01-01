@@ -165,26 +165,17 @@ def _iterative_dss_one(
         # Step 3: Apply denoiser
         source_denoised = denoiser(source)
 
-        # Apply alpha (signal normalization)
-        w_alpha = w
-        if alpha_func is not None:
-            step_alpha = alpha_func(source)
-            source_denoised = step_alpha * source_denoised
-            if beta_func is not None:
-                # E[X * s] = w, and alpha may hold one value per sample
-                w_alpha = X_whitened @ (step_alpha * source) / n_times
-
-        # Calculate beta step if applicable
-        step_beta = 0.0
+        # Apply beta (spectral shift), then alpha (signal normalization)
         if beta_func is not None:
-            step_beta = beta_func(source)
+            source_denoised = source_denoised + beta_func(source) * source
+        if alpha_func is not None:
+            source_denoised = alpha_func(source) * source_denoised
 
         # Step 4: Update weights
         # w_new = E[X * alpha * (f(s) + beta * s)]
         # Standard DSS: w_new = E[X * f(s)]
         # FastICA Newton: beta = -E[f'(s)]
-        gradient_part = X_whitened @ source_denoised / n_times
-        w_new = gradient_part + step_beta * w_alpha
+        w_new = X_whitened @ source_denoised / n_times
 
         if previous is not None:
             w_new = w_new - previous.T @ (previous @ w_new)
@@ -218,8 +209,8 @@ def _iterative_dss_one(
 
         # Apply gamma (learning rate / relaxation)
         if gamma_func is not None:
-            # beta can turn the new filter around; mixing opposite signs would cancel
-            if np.any(step_beta) and w_normalized @ w_old < 0:
+            # The new filter can change sign; mixing opposite signs would cancel
+            if w_normalized @ w_old < 0:
                 w_normalized = -w_normalized
             step_gamma = gamma_func(w_normalized, w_old, iteration)
             # w = w_old + gamma * (w_new - w_old)
@@ -532,30 +523,21 @@ def _iterative_dss_symmetric(
         # 2. Apply denoiser (vectorized)
         S_denoised = denoiser(S)
 
-        # Apply alpha
-        W_alpha = W
+        # Apply beta, then alpha
+        if beta_func is not None:
+            b = beta_func(S)
+            if np.ndim(b) == 1:
+                b = b[:, np.newaxis]
+            S_denoised = S_denoised + b * S
         if alpha_func is not None:
             # Broadcast alpha across columns if it returns (n_comp,) or scalar
             a = alpha_func(S)
             if np.ndim(a) == 1:
                 a = a[:, np.newaxis]
             S_denoised = a * S_denoised
-            if beta_func is not None:
-                W_alpha = (a * S) @ X_whitened.T / n_times
 
         # 3. Update weights
-        # Gradient part: E[S_denoised @ X.T] -> (n_comp, n_white)
-        gradient = S_denoised @ X_whitened.T / n_times
-
-        # Beta part
-        step_beta = 0.0
-        if beta_func is not None:
-            b = beta_func(S)
-            if np.ndim(b) == 1:
-                b = b[:, np.newaxis]
-            step_beta = b
-
-        W = gradient + step_beta * W_alpha
+        W = S_denoised @ X_whitened.T / n_times
 
         # 4. Symmetric orthogonalization
         W = _symmetric_orthogonalize(W)
