@@ -623,7 +623,7 @@ class AdaptiveASR(ASR):
         y : None, default=None
             Ignored for scikit-learn compatibility.
         calibration : Raw, Epochs, or ndarray, default=None
-            Optional separate calibration data.
+            Optional separate calibration data. Not accepted with mw_mode="sliding".
         return_diagnostics : bool, default=False
             If true, return (cleaned, diagnostics).
         callback : callable or None, default=None
@@ -640,9 +640,13 @@ class AdaptiveASR(ASR):
         """
         callback = _validate_callback(callback)
         if self.variant == "mw" and self.mw_mode == "sliding":
+            if calibration is not None:
+                raise ValueError(
+                    "calibration cannot be used with mw_mode='sliding', which "
+                    "calibrates each window on itself; use mw_mode='final_state'."
+                )
             return self._fit_transform_mw_sliding(
                 X,
-                calibration=calibration,
                 return_diagnostics=return_diagnostics,
                 callback=callback,
             )
@@ -656,7 +660,6 @@ class AdaptiveASR(ASR):
     def _fit_transform_mw_sliding(
         self,
         X: BaseRaw | BaseEpochs | np.ndarray,
-        calibration: BaseRaw | BaseEpochs | np.ndarray | None = None,
         return_diagnostics: bool = False,
         callback: _ProgressCallback | None = None,
     ) -> Any:
@@ -688,9 +691,8 @@ class AdaptiveASR(ASR):
             mw_window_length=self.mw_window_length,
             mw_mode=self.mw_mode,
         )
-        fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            fit_input,
+            X,
             auto_pick=True,
         )
         if mne_type == "evoked":
@@ -869,22 +871,13 @@ class AdaptiveASR(ASR):
             "n_windows": int(len(mw_diagnostics)),
         }
 
-        full = np.asarray(data, dtype=np.float64).copy()
-        idx = slice(None) if picks is None else picks
+        full = cleaned
         if mne_type == "raw" and self.reject_by_annotation:
-            sub = full[idx].copy()
-            sub[:, good_mask] = cleaned
-            sub[:, ~good_mask] = data_2d[:, ~good_mask]
-            full[idx] = sub
+            full = data_2d.copy()
+            full[:, good_mask] = cleaned
         elif mne_type == "epochs":
-            n_epochs = data.shape[0]
-            n_times_ep = data.shape[2]
-            full[:, idx, :] = continuous_to_epochs(
-                cleaned, (n_epochs, cleaned.shape[0], n_times_ep)
-            )
-        else:
-            full[idx, :] = cleaned
-        result = reconstruct_mne_object(full, orig_inst, mne_type)
+            full = continuous_to_epochs(cleaned, data.shape)
+        result = reconstruct_mne_object(full, orig_inst, mne_type, picks=picks)
         n_passed = sum(entry.get("status") == "passed" for entry in mw_diagnostics)
         logger.info(
             "AdaptiveASR: variant=mw, mode=sliding, %d window(s), "

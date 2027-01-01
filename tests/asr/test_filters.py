@@ -22,6 +22,9 @@ def test_design_statistics_filter() -> None:
     b, a = _design_statistics_filter(250.0, "highpass")
     assert b.ndim == 1
     assert a.ndim == 1
+    b_freq, a_freq = _design_statistics_filter(250.0, "highpass", filter_freq=0.5)
+    assert np.allclose(b_freq, b)
+    assert np.allclose(a_freq, a)
 
     # Test cutoff bounding
     b, a = _design_statistics_filter(1.0, "highpass")  # cutoff = 0.1, nyq = 0.5
@@ -30,6 +33,8 @@ def test_design_statistics_filter() -> None:
     # Test invalid kind
     with pytest.raises(ValueError, match="must be 'none', 'asr', or 'highpass'"):
         _design_statistics_filter(250.0, "invalid")
+    with pytest.raises(ValueError, match="filter_kind='highpass'"):
+        _design_statistics_filter(250.0, "asr", filter_freq=80.0)
 
 
 def test_apply_statistics_filter() -> None:
