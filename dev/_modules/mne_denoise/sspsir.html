@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.sspsir &#8212; mne-denoise 0.0.4.dev25+ge2197da0b documentation</title>
+    <title>mne_denoise.sspsir &#8212; mne-denoise 0.0.4.dev26+g78cf855a2 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=93ce82aa"></script>
+    <script src="../../_static/documentation_options.js?v=196b54bb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev25+ge2197da0b" />
+  <meta name="docsearch:version" content="0.0.4.dev26+g78cf855a2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -896,7 +896,8 @@
             <span class="n">rank_key</span> <span class="o">=</span> <span class="s2">"eeg"</span>
             <span class="n">common_desc</span> <span class="o">=</span> <span class="s2">"Average EEG reference"</span>
         <span class="k">elif</span> <span class="n">has_meg</span><span class="p">:</span>
-            <span class="n">rank_key</span> <span class="o">=</span> <span class="s2">"meg"</span>
+            <span class="c1"># MNE uses "meg" only for magnetometers and gradiometers together.</span>
+            <span class="n">rank_key</span> <span class="o">=</span> <span class="n">fitted_ch_types</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">channel_types</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">"meg"</span>
             <span class="n">common_desc</span> <span class="o">=</span> <span class="s2">"SSP-SIR common mode"</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"SSP-SIR requires EEG or MEG data channels."</span><span class="p">)</span>
@@ -1083,7 +1084,7 @@
 
   <p class="copyright">
     
-      © Copyright 2026, mne-denoise developers.
+      © Copyright 2027, mne-denoise developers.
       <br/>
     
   </p>
