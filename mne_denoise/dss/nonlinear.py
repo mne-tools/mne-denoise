@@ -10,6 +10,7 @@ from .._data import continuous_to_epochs, epochs_to_continuous, extract_data_fro
 from .._logging import logger, verbose
 from ..progress import _emit_progress, _ProgressCallback, _validate_callback
 from ._whitening import whiten_from_data_covariance
+from .denoisers import NonlinearDenoiser
 
 
 def _resolve_callable(param, x, default=None):
@@ -521,8 +522,11 @@ def _iterative_dss_symmetric(
         # W: (n_comp, n_white), X: (n_white, n_times) -> S: (n_comp, n_times)
         S = W @ X_whitened
 
-        # 2. Apply denoiser (vectorized)
-        S_denoised = denoiser(S)
+        # 2. Apply denoiser; a NonlinearDenoiser takes one source at a time
+        if isinstance(denoiser, NonlinearDenoiser):
+            S_denoised = np.apply_along_axis(denoiser, 1, S)
+        else:
+            S_denoised = denoiser(S)
 
         # Apply alpha
         if alpha_func is not None:

@@ -297,6 +297,15 @@ def test_iterative_dss_orthogonality_check():
     off_diag_sym = corr_sym - np.diag(np.diag(corr_sym))
     assert np.max(np.abs(off_diag_sym)) < 1e-10, "Symmetric sources not decorrelated"
 
+    # The denoiser works along time, one source at a time
+    def one_by_one(sources):
+        return np.stack([denoiser(source) for source in sources])
+
+    _, expected, _, _ = iterative_dss(
+        data, one_by_one, n_components=3, method="symmetric", random_state=42
+    )
+    assert_allclose(sources_sym, expected)
+
 
 def test_iterative_dss_one_degenerate_signal():
     """iterative_dss_one should handle signal killing (norm < 1e-12)."""
