@@ -54,6 +54,12 @@ def test_asr_diagnostic_plots_expose_documented_axes(fitted_asr):
     assert ax.get_xlabel() == "Time (s)"
     assert ax.get_ylabel() == "Component"
 
+    # The same data in tesla give the same map
+    for key in ("component_variances", "component_thresholds"):
+        fitted_asr.diagnostics_[key] *= 1e-26
+    _, tesla = plot_asr_component_reconstruction(fitted_asr, show=False)
+    np.testing.assert_allclose(tesla.images[0].get_array(), ax.images[0].get_array())
+
 
 def test_plot_asr_repair_timeline_reuses_existing_axis(fitted_asr):
     """The documented ``ax`` argument draws into and returns the same axes."""

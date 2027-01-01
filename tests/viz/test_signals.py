@@ -126,6 +126,11 @@ def test_plot_signal_overlay_scales_and_adds_public_annotations(tmp_path):
     unscaled_lines = {line.get_label(): line for line in unscaled_axis.lines}
     np.testing.assert_allclose(unscaled_lines["After"].get_ydata(), after)
 
+    # MEG in tesla is scaled too
+    tesla = 1e-13 * before
+    fig = plot_signal_overlay(tesla, 0.5 * tesla, times=times, show=False)
+    np.testing.assert_allclose(fig.axes[0].lines[1].get_ydata(), tesla)
+
 
 def test_plot_grand_average_evokeds_aggregates_groups_and_channels(signal_evokeds):
     """Grand averages expose group means, SEM bands, channels, and windows."""

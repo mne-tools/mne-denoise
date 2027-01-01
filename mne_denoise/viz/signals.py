@@ -561,7 +561,8 @@ def plot_signal_overlay(
     data_after = data_after[mask]
 
     if scale_after:
-        scaler = np.std(data_before) / (np.std(data_after) + 1e-9)
+        std = np.std(data_before)
+        scaler = std / max(np.std(data_after), 1e-9 * std, np.finfo(float).tiny)
         data_after = data_after * scaler
 
     fig, ax = themed_figure(figsize=(12, 4))
