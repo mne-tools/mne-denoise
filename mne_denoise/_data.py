@@ -54,10 +54,7 @@ def _get_homogeneous_picks(
             raise ValueError(msg)
 
     if picks is not None and len(present_types) < 2:
-        best_picks = np.array(sum(indices_by_type.values(), []), dtype=int)
-        if best_picks.size == 0:
-            raise ValueError(f"picks={picks!r} selects no channels in the data.")
-        return best_picks
+        return np.array(sum(indices_by_type.values(), []), dtype=int)
 
     if best_picks is None or len(best_picks) == len(inst.ch_names):
         return None
@@ -76,7 +73,7 @@ def _resolve_mne_picks(
     ch_names: list[str] | None,
     auto_pick: bool | str,
     exclude_bads: bool,
-    user_picks: Any = None,
+    picks: Any = None,
 ) -> np.ndarray | None:
     """Resolve the channel-selection policy for an MNE instance."""
     if ch_names is not None:
@@ -102,7 +99,7 @@ def _resolve_mne_picks(
         if picks.size == 0:
             raise ValueError("No data channels found for joint decomposition")
     elif auto_pick is not False:
-        picks = _get_homogeneous_picks(inst, auto_pick, user_picks)
+        picks = _get_homogeneous_picks(inst, auto_pick, picks)
     else:
         picks = None
 

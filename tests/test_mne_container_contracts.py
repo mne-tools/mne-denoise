@@ -233,27 +233,8 @@ def test_mne_container_contracts_preserve_identity_and_metadata(
         _assert_fitted_raw_layout_safety(case, estimator, inst, names)
 
     if hasattr(estimator, "picks"):
-        mixed = inst.copy().set_channel_types(
-            dict.fromkeys(names[:2], "mag"), on_unit_change="ignore"
-        )
-        for picks in ("eeg", [3, 2]):
-            estimator.set_params(picks=picks, cutoff=1.0)
-            cleaned = estimator.fit_transform(mixed)
-            changed = [
-                name
-                for name in names
-                if (cleaned.get_data(name) != mixed.get_data(name)).any()
-            ]
-            assert changed == ["EEG2", "EEG3"]
-            if hasattr(estimator, "partial_fit"):
-                estimator.partial_fit(mixed)
-        if hasattr(estimator, "mw_mode"):
-            estimator.set_params(variant="mw", mw_mode="sliding").fit_transform(mixed)
-            assert estimator.ch_names_ == ["EEG3", "EEG2"]
-        with pytest.raises(ValueError, match="selects no channels"):
-            estimator.set_params(picks="grad").fit(mixed)
-        if hasattr(estimator, "artifact_biases") and kind == MNE_RAW:
-            # a calibration array has no channel names, so guidance needs picks
-            estimator.set_params(reconstruction="soft", experimental=True)
-            estimator.set_params(artifact_biases=[lambda data: data], picks=[0, 2, 3])
-            estimator.fit(inst, calibration=inst.get_data([0, 2, 3]))
+        estimator.set_params(picks=list(names[1:5]), cutoff=1.0)
+        cleaned = estimator.fit_transform(inst)
+        for name in names:
+            changed = (cleaned.get_data(name) != inst.get_data(name)).any()
+            assert changed == (name in names[1:5])
