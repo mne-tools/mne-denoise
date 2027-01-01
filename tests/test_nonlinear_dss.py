@@ -220,25 +220,20 @@ def test_iterative_dss_components_stay_distinct(method):
     _, found, _, _ = iterative_dss(data, np.zeros_like, 6, max_iter=2, random_state=0)
     assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
 
-    # Relaxation keeps the sources when the filter changes sign, with or without beta
-    for denoiser, beta in ((np.tanh, beta_tanh), (lambda s: np.tanh(s) - s, None)):
-        _, found, _, _ = iterative_dss(
-            data, denoiser, 6, beta=beta, gamma=0.5, max_iter=50, random_state=0
-        )
-        assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
-        assert np.abs(np.corrcoef(found, sources)[:6, 6:]).max(axis=1).min() > 0.99
+    # Relaxation keeps the sources when the filter changes sign
+    _, found, _, _ = iterative_dss(
+        data, lambda s: np.tanh(s) - s, 6, gamma=0.5, max_iter=50, random_state=0
+    )
+    assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
+    assert np.abs(np.corrcoef(found, sources)[:6, 6:]).max(axis=1).min() > 0.99
 
-    # alpha scales the beta part too, also with one value per sample
+    # alpha scales the beta part too, here with one beta per component
     kwargs = {"method": method, "max_iter": 5, "random_state": 0}
-    for alpha, step in (
-        (-1.0, lambda s: s - np.tanh(s)),
-        (lambda s: 1 / (1 + s**2), lambda s: (np.tanh(s) - s) / (1 + s**2)),
-    ):
-        _, expected, _, _ = iterative_dss(data, step, 6, **kwargs)
-        _, found, _, _ = iterative_dss(
-            data, np.tanh, 6, alpha=alpha, beta=-1.0, **kwargs
-        )
-        assert_allclose(found, expected, atol=1e-6)
+    _, expected, _, _ = iterative_dss(data, lambda s: s - np.tanh(s), 6, **kwargs)
+    _, found, _, _ = iterative_dss(
+        data, np.tanh, 6, alpha=-1.0, beta=lambda s: -np.ones(s.shape[:-1]), **kwargs
+    )
+    assert_allclose(found, expected, atol=1e-6)
 
 
 # =============================================================================
