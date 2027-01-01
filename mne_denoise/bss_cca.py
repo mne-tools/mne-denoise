@@ -241,11 +241,16 @@ def _learn_operator(
     slope_threshold: float | None = None,
     slope_band: tuple[float, float] | None = None,
     sfreq: float | None = None,
+    good: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Learn one channel-space BSS-CCA operator and diagnostics."""
     ext_start, ext_end, own_start, own_end = bound
     data = X[..., ext_start:ext_end]
     current, past = _lagged_pairs(data, lag_samples)
+    if good is not None and not good[ext_start:ext_end].all():
+        good = good[ext_start:ext_end]
+        pairs = good[lag_samples:] & good[:-lag_samples]
+        current, past, data = current[pairs], past[pairs], data[:, good]
     n_pairs, n_channels = current.shape
     if n_pairs < 2:
         raise ValueError(
@@ -397,7 +402,8 @@ def compute_bss_cca(
     Parameters
     ----------
     X : ndarray, shape (n_channels, n_times) or (n_epochs, n_channels, n_times)
-        Continuous or epoched channel-first data.
+        Continuous or epoched channel-first data. In a continuous masked array,
+        samples masked in all channels are left out of the fit.
     lag_samples : int or None, default=None
         Positive lag in samples. Defaults to one sample unless lag_seconds is set.
     lag_seconds : float or None, default=None
@@ -475,6 +481,8 @@ def compute_bss_cca(
     .. footbibliography::
     """
     callback = _validate_callback(callback)
+    mask = np.ma.getmask(X)
+    good = ~mask.all(axis=0) if mask.ndim == 2 else None
     X = check_channel_first_data(X, name="BSS-CCA")
     if not isinstance(preserve_mean, bool):
         raise TypeError("preserve_mean must be a bool")
@@ -526,19 +534,27 @@ def compute_bss_cca(
         else _segment_bounds(n_times, n_block=n_block, hop=hop)
     )
     operators = []
+    whole = None
     for block_idx, bound in enumerate(bounds):
-        operator = _learn_operator(
+        # A block with too few good samples uses the fit of the whole recording
+        kept = np.ones(1) if good is None else good[slice(*bound[:2])]
+        few = not kept.all() and kept.sum() < _PAIRS_PER_CHANNEL_WARNING * len(X)
+        operator = (few and whole) or _learn_operator(
             X,
             lag_samples=lag,
             n_remove=n_remove,
             rho_threshold=rho_threshold,
             reject=reject,
             threshold_on=threshold_on,
-            bound=bound,
+            bound=(0, n_times, 0, n_times) if few else bound,
             slope_threshold=slope_threshold,
             slope_band=slope_band,
             sfreq=sfreq,
+            good=good,
         )
+        if few:
+            whole = operator
+            operator = {**whole, "span": bound[:2], "own_span": bound[2:]}
         operators.append(operator)
         if segment_len is not None:
             _emit_progress(
@@ -778,7 +794,8 @@ class BSSCCA(BaseEstimator, TransformerMixin):
     fit. MNE Raw, Epochs, and Evoked inputs preserve their container type and
     channel metadata :footcite:p:`declercq2006_bss_cca,vergult2007_bss_cca`.
     Channels listed in ``info["bads"]`` at fit time are left out of the
-    decomposition and pass through transform unchanged.
+    decomposition and pass through transform unchanged. Raw segments annotated as
+    bad are left out of the fit, but transform cleans them too.
 
     References
     ----------
@@ -854,9 +871,13 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         """
         del y
         callback = _validate_callback(callback)
-        data, data_sfreq, _mne_type, _orig, _picks, names = extract_data_from_mne(
+        data, data_sfreq, mne_type, _orig, picks, names = extract_data_from_mne(
             X, auto_pick=True, exclude_bads=True
         )
+        if mne_type == "raw":
+            marked = X.get_data(picks=picks[:1], reject_by_annotation="NaN")
+            bad = np.broadcast_to(np.isnan(marked), data.shape)
+            data = np.ma.array(data, mask=bad)
         sfreq = resolve_sfreq(self.sfreq, data_sfreq, required=False)
         _cleaned, info = compute_bss_cca(
             data,

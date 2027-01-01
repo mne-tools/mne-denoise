@@ -39,7 +39,8 @@ clean = model.fit_transform(data)  # data: (n_channels, n_times)
 - lag_samples or lag_seconds and preprocessing affect the
   canonical-correlation ordering.
 - With MNE input, channels in `info["bads"]` are left out of the fit and pass
-  through unchanged.
+  through unchanged. Raw segments annotated as bad are left out of the fit; a
+  block with too few good samples uses the fit of the whole recording.
 - Segmented operation fits one operator per block. Vergult et al. cleaned
   contiguous 10 s epochs independently
   {footcite:p}`vergult2007_bss_cca`; overlapping blocks and the cross-fade

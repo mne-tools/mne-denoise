@@ -818,3 +818,21 @@ def test_bad_channels_are_left_out_of_the_decomposition(muscle_data):
     np.testing.assert_allclose(
         cleaned.get_data(picks=good.ch_names), reference.get_data(), rtol=1e-10, atol=0
     )
+
+
+def test_bad_segments_are_left_out_of_the_fit(muscle_data):
+    """The fit equals a fit of the good parts as epochs."""
+    mne = pytest.importorskip("mne")
+    data, _clean, sfreq = muscle_data
+    raw = mne.io.RawArray(data, mne.create_info(len(data), sfreq, "eeg"))
+    raw.set_annotations(mne.Annotations(1000 / sfreq, 500 / sfreq, "BAD_movement"))
+    parts = np.stack([data[:, :1000], data[:, 1500:]])
+    _cleaned, whole = compute_bss_cca(parts, n_remove=3)
+    model = BSSCCA(n_remove=3).fit(raw)
+    np.testing.assert_allclose(model.cleaning_matrix_, whole["cleaning_matrix"])
+
+    # A bad block uses the fit of the whole recording, a good block its own
+    model.set_params(segment_len=250 / sfreq).fit(raw)
+    np.testing.assert_allclose(model.cleaning_matrix_[4], whole["cleaning_matrix"])
+    _cleaned, first = compute_bss_cca(data[:, :250], n_remove=3)
+    np.testing.assert_allclose(model.cleaning_matrix_[0], first["cleaning_matrix"])
