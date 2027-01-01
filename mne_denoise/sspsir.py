@@ -432,7 +432,8 @@ class SSPSIR(BaseEstimator, TransformerMixin):
             rank_key = "eeg"
             common_desc = "Average EEG reference"
         elif has_meg:
-            rank_key = "meg"
+            # MNE uses "meg" only for magnetometers and gradiometers together.
+            rank_key = fitted_ch_types[0] if len(channel_types) == 1 else "meg"
             common_desc = "SSP-SIR common mode"
         else:
             raise ValueError("SSP-SIR requires EEG or MEG data channels.")

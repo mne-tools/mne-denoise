@@ -334,6 +334,13 @@ def test_sspsir_forward_integrations(tms_epochs, forward):
     assert np.linalg.matrix_rank(explicit_model.operator_) == 3
     assert np.linalg.matrix_rank(explicit_model.operator_orig_) == 3
 
+    meg_forward = forward.copy()
+    for ch_types in ("mag", "grad", ["mag", "grad"] * 12):
+        meg_forward["info"] = mne.create_info(epochs.ch_names, 1000.0, ch_types)
+        meg_model = SSPSIR(n_components=2, M=3, sfreq=1000.0, forward=meg_forward)
+        meg_model.fit(epochs.get_data())
+        assert meg_model.M_ == 3
+
     low_rank_topographies = np.random.default_rng(12).standard_normal((24, 2))
     low_rank_topographies -= low_rank_topographies.mean(axis=0, keepdims=True)
     low_rank_times = np.arange(epochs.get_data().shape[-1]) / epochs.info["sfreq"]
