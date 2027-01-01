@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from scipy import signal
+from sklearn.base import clone
 
 from mne_denoise.zapline.core import ZapLine
 
@@ -311,6 +312,24 @@ def test_zapline_requires_line_frequency_in_standard_mode():
 
     with pytest.raises(ValueError, match="line_freq required"):
         ZapLine(line_freq=None, sfreq=250.0).fit(data)
+
+    for adaptive in (False, True):
+        with pytest.raises(ValueError, match="must be below the Nyquist"):
+            ZapLine(line_freq=125.0, sfreq=250.0, adaptive=adaptive).fit_transform(data)
+
+
+def test_zapline_set_params_takes_effect_at_the_next_fit(minimal_data):
+    """Changed settings leave the fit alone, then act like a new estimator."""
+    data = minimal_data["data"]
+    params = {"sfreq": 250.0, "line_freq": 50.0, "nkeep": 3, "line_bandwidth": 1.0}
+    change = {"n_harmonics": 1, "nkeep": None, "threshold": 0.0}
+    model = ZapLine(**params).fit(data)
+    before = model.transform(data)
+    model.set_params(**change, sfreq=250, line_freq=50, adaptive_params=None)
+    np.testing.assert_array_equal(model.transform(data), before)
+    clone(model)
+    expected = ZapLine(**(params | change)).fit_transform(data)
+    np.testing.assert_array_equal(model.fit_transform(data), expected)
 
 
 def test_zapline_whiten_handles_mixed_sensor_types(mixed_sensor_raw):

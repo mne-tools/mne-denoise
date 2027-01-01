@@ -330,3 +330,19 @@ def test_asr_warns_for_unfiltered_projected_input(synthetic_burst_data):
     messages = [str(warning.message) for warning in caught]
     assert any("highpass" in message for message in messages)
     assert any("projectors" in message for message in messages)
+
+
+def test_asr_highpass_filter_freq_ignores_alpha_burst():
+    """An alpha burst is reconstructed by default but not with an 80 Hz high-pass."""
+    rng = np.random.default_rng(0)
+    calibration = rng.standard_normal((8, 15000))
+    data = rng.standard_normal((8, 5000))
+    data[:, 2000:3000] += 30 * np.sin(2 * np.pi * 10 * np.arange(1000) / 250)
+
+    for kwargs, reconstructed in [
+        ({}, True),
+        ({"filter_kind": "highpass", "filter_freq": 80.0}, False),
+    ]:
+        asr = ASR(sfreq=250.0, **kwargs).fit(calibration)
+        _, diagnostics = asr.transform(data, return_diagnostics=True)
+        assert diagnostics["sample_mask"].any() == reconstructed

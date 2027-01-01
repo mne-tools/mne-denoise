@@ -46,7 +46,8 @@ def test_explicit_standard_fit_transform_is_composition(action):
     assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
 
 
-def test_explicit_actions_have_distinct_algebra():
+@pytest.mark.parametrize("whiten", [False, True])
+def test_explicit_actions_have_distinct_algebra(whiten):
     """Extraction, retention, and subtraction implement their named algebra."""
     data = _array_data()
     est = DSS(
@@ -55,6 +56,7 @@ def test_explicit_actions_have_distinct_algebra():
         n_select=2,
         component_action="extract",
         normalize_input=False,
+        whiten=whiten,
     ).fit(data)
 
     sources = est.transform(data)
@@ -65,8 +67,10 @@ def test_explicit_actions_have_distinct_algebra():
     subtracted = est.set_params(component_action="subtract").transform(data)
 
     assert sources.shape == (4, data.shape[1])
+    assert est.n_selected_ == 2
     assert_allclose(retained, selected + mean, rtol=1e-12, atol=1e-12)
     assert_allclose(subtracted, data - selected, rtol=1e-12, atol=1e-12)
+    assert est.set_params(n_select=None).fit(data).n_selected_ is None
 
 
 @pytest.mark.parametrize("normalize_input", [False, True])

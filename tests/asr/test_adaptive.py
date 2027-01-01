@@ -361,6 +361,8 @@ def test_mw_sliding_single_window_equals_psp_fit_transform():
         verbose=False,
     )
     cleaned_mw = mw.fit_transform(data)
+    with pytest.raises(ValueError, match="calibration cannot be used"):
+        mw.fit_transform(data, calibration=data)
 
     psp = AdaptiveASR(sfreq=sfreq, cutoff=20.0, variant="psp", verbose=False)
     cleaned_psp = psp.fit_transform(data)
@@ -372,6 +374,18 @@ def test_mw_sliding_single_window_equals_psp_fit_transform():
         f"sliding single-window output diverged from PSP fit_transform: "
         f"relerr={relerr:.3e}"
     )
+
+    # a stimulus channel in MNE input is returned unchanged
+    mne = pytest.importorskip("mne")
+    info = mne.create_info(9, sfreq, ["stim"] + ["eeg"] * 8)
+    raw = mne.io.RawArray(np.vstack([data[:1], data]), info)
+    epochs = mne.make_fixed_length_epochs(raw, duration=5.0, preload=True)
+    expected = np.vstack([data[:1], cleaned_mw])
+    np.testing.assert_allclose(mw.fit_transform(raw).get_data(), expected)
+    np.testing.assert_allclose(np.hstack(mw.fit_transform(epochs).get_data()), expected)
+    raw.set_annotations(mne.Annotations(4.0, 1.0, "BAD_motion"))
+    bad = mw.fit_transform(raw).get_data()[:, 1000:1250]
+    np.testing.assert_array_equal(bad, raw.get_data()[:, 1000:1250])
 
 
 def _eeg(n_channels=8, n_times=8000, seed=0, bursts=5):
