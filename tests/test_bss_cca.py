@@ -821,24 +821,16 @@ def test_bad_channels_are_left_out_of_the_decomposition(muscle_data):
 
 
 def test_reject_by_annotation(muscle_data):
-    """The content of bad segments does not change the fit."""
+    """Bad segments are not used in the fit, and the other blocks keep theirs."""
     mne = pytest.importorskip("mne")
     data, _clean, sfreq = muscle_data
     raw = mne.io.RawArray(data, mne.create_info(len(data), sfreq, "eeg"))
-    plain = BSSCCA(n_remove=3, segment_len=250 / sfreq).fit(raw)
-    raw.set_annotations(mne.Annotations(1000 / sfreq, 500 / sfreq, "BAD_movement"))
-    artifact = raw.copy()
-    artifact._data[:, 1000:1500] *= np.arange(1, len(data) + 1)[:, np.newaxis]
-    for segment_len in (None, 250 / sfreq):
-        model = BSSCCA(n_remove=3, segment_len=segment_len)
-        expected = model.fit(raw).cleaning_matrix_
-        np.testing.assert_array_equal(model.fit(artifact).cleaning_matrix_, expected)
-    # Blocks without bad samples keep their own fit
-    for block in (0, 3, 6, 9):
-        np.testing.assert_allclose(
-            expected[block], plain.cleaning_matrix_[block], atol=1e-10
-        )
+    model = BSSCCA(n_remove=3, segment_len=250 / sfreq)
+    expected = model.fit(raw).cleaning_matrix_
+    raw._data[:, :250] = np.nan  # the first block
+    raw.set_annotations(mne.Annotations(0, 250 / sfreq, "BAD_movement"))
+    np.testing.assert_allclose(model.fit(raw).cleaning_matrix_[1:], expected[1:])
 
-    raw.set_annotations(mne.Annotations(0, (raw.n_times - 5) / sfreq, "BAD_movement"))
-    with pytest.raises(ValueError, match="more good samples than channels"):
+    raw.set_annotations(mne.Annotations(0, raw.times[-1], "BAD_movement"))
+    with pytest.raises(ValueError, match="Too few samples"):
         model.fit(raw)

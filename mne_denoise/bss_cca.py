@@ -738,10 +738,8 @@ class BSSCCA(BaseEstimator, TransformerMixin):
     preserve_mean : bool, default=True
         Add the fitted channel mean after cleaning.
     reject_by_annotation : bool, default=True
-        Leave Raw segments annotated as bad out of the fit. They are replaced with
-        other good data of the recording, usually the data that follow, so a block
-        of segment_len that is mostly bad learns mostly from other blocks.
-        transform is still applied to the bad segments.
+        Replace Raw segments annotated as bad with other good data during the fit.
+        transform is still applied to them.
     verbose : bool, str, int, or None, default=None
         Logging level.
 
@@ -865,22 +863,19 @@ class BSSCCA(BaseEstimator, TransformerMixin):
             X, auto_pick=True, exclude_bads=True
         )
         if mne_type == "raw" and self.reject_by_annotation:
+            # Replace bad samples with good ones, so that blocks keep their position
             _, times = X.get_data(
-                picks=picks[:1], reject_by_annotation="omit", return_times=True
+                picks[:1], reject_by_annotation="omit", return_times=True
             )
             good = X.time_as_index(times, use_rounding=True)
-            if good.size < data.shape[1]:
-                if good.size <= len(data):
-                    raise ValueError(
-                        f"BSS-CCA requires more good samples than channels, got "
-                        f"{good.size} samples outside bad annotations for "
-                        f"{len(data)} channels; annotate less data as bad or set "
-                        f"reject_by_annotation=False"
-                    )
-                # Fill bad segments with good data, so that blocks keep their position
-                filled = data[:, np.resize(good, data.shape[1])]
-                filled[:, good] = data[:, good]
-                data = filled
+            if good.size <= len(data):
+                raise ValueError(
+                    "Too few samples outside bad annotations to fit BSS-CCA; set "
+                    "reject_by_annotation=False to use all samples"
+                )
+            index = np.resize(good, data.shape[1])
+            index[good] = good
+            data = np.take(data, index, axis=1)
         sfreq = resolve_sfreq(self.sfreq, data_sfreq, required=False)
         _cleaned, info = compute_bss_cca(
             data,

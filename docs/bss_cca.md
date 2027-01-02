@@ -40,10 +40,8 @@ clean = model.fit_transform(data)  # data: (n_channels, n_times)
   canonical-correlation ordering.
 - With MNE input, channels in `info["bads"]` are left out of the fit and pass
   through unchanged.
-- Raw segments annotated as bad are left out of the fit, but `transform` is still
-  applied to them (`reject_by_annotation=True`). For the fit they are replaced with
-  other good data of the recording, so a block that is mostly bad learns mostly
-  from other blocks.
+- Raw segments annotated as bad are replaced with other good data during the fit
+  (`reject_by_annotation=True`); `transform` is still applied to them.
 - Segmented operation fits one operator per block. Vergult et al. cleaned
   contiguous 10 s epochs independently
   {footcite:p}`vergult2007_bss_cca`; overlapping blocks and the cross-fade
