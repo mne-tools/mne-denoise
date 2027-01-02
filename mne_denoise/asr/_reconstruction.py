@@ -403,9 +403,7 @@ def process_asr(
         if trivial:
             R = eye
         else:
-            basis = keep[:, np.newaxis].astype(np.float64) * (V.T @ state.M)
-            R = state.M @ np.linalg.pinv(basis) @ V.T
-            R = np.real_if_close(R).astype(np.float64)
+            R = _rebuild_from_kept(state.M, V, keep)
 
         applied = (not trivial) or (not last_trivial)
         if applied and n > last_n:
@@ -503,6 +501,15 @@ def process_asr(
     return X_clean, diagnostics
 
 
+def _rebuild_from_kept(M: np.ndarray, V: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """Return the matrix that rebuilds rejected components from the kept ones."""
+    # Invert only the kept rows: the SVD can return a zeroed row as roundoff above
+    # the cutoff of pinv, which then inverts it (sccn/clean_rawdata#51).
+    V_keep = V[:, keep]
+    R = M @ np.linalg.pinv(V_keep.T @ M) @ V_keep.T
+    return np.real_if_close(R).astype(np.float64)
+
+
 def _empty_process_diagnostics(n_times: int) -> dict[str, Any]:
     """Return diagnostics for an identity reconstruction."""
     return {
@@ -553,9 +560,7 @@ def _process_asr_riemannian(
     if trivial:
         R = eye
     else:
-        basis = keep[:, np.newaxis].astype(np.float64) * (V.T @ state.M)
-        R = state.M @ np.linalg.pinv(basis) @ V.T
-        R = np.real_if_close(R).astype(np.float64)
+        R = _rebuild_from_kept(state.M, V, keep)
 
     sample_mask = np.zeros(n_times, dtype=bool)
     n_reconstructed: list[int] = []
@@ -714,9 +719,7 @@ def _process_asr_windowed(
             if trivial:
                 R = eye
             else:
-                basis = keep[:, np.newaxis].astype(np.float64) * (V.T @ state.M)
-                R = state.M @ np.linalg.pinv(basis) @ V.T
-                R = np.real_if_close(R).astype(np.float64)
+                R = _rebuild_from_kept(state.M, V, keep)
         else:
             weights = np.asarray(
                 component_weight_function(D, V, theta2, forced_keep),
@@ -734,8 +737,7 @@ def _process_asr_windowed(
             if np.all(keep):
                 hard_reconstruction = eye
             else:
-                basis = keep[:, np.newaxis].astype(np.float64) * (V.T @ state.M)
-                hard_reconstruction = state.M @ np.linalg.pinv(basis) @ V.T
+                hard_reconstruction = _rebuild_from_kept(state.M, V, keep)
             R = (V * weights) @ V.T + (
                 (V * (1.0 - weights)) @ V.T @ hard_reconstruction
             )
@@ -988,9 +990,7 @@ def _process_adaptive_chunk(
         if trivial:
             R = np.eye(n_channels, dtype=np.float64)
         else:
-            basis = keep[:, np.newaxis].astype(np.float64) * (V.T @ state.M)
-            R = state.M @ np.linalg.pinv(basis) @ V.T
-            R = np.real_if_close(R).astype(np.float64)
+            R = _rebuild_from_kept(state.M, V, keep)
 
         applied = (not trivial) or (not last_trivial)
         if applied and n > last_n:
