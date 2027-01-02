@@ -44,12 +44,13 @@ def _apply_statistics_filter(
 
 
 def _append_streaming_tail(X: np.ndarray, n_tail: int) -> np.ndarray:
-    """Append the reflected lookahead tail used by the standard streaming ASR algorithm."""
+    """Append the mirrored last samples as the lookahead tail."""
     if n_tail == 0:
         return X.copy()
     if X.shape[1] <= n_tail:
         raise ValueError("Data must contain more samples than the lookahead tail")
-    tail = 2.0 * X[:, [-1]] - X[:, -2 : -n_tail - 2 : -1]
+    # Unlike clean_rawdata (2 * last - x), add no offset: it looks like an artifact.
+    tail = X[:, -2 : -n_tail - 2 : -1]
     return np.concatenate([X, tail], axis=1)
 
 

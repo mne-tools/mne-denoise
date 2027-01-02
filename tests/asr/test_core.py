@@ -235,6 +235,8 @@ def test_asr_epochs_round_trip(synthetic_burst_data):
         epoch_diag["sample_mask"].shape == (epoch_data.shape[-1],)
         for epoch_diag in diagnostics["epoch_diagnostics"]
     )
+    clean = ASR(verbose=False).fit_transform(epochs)
+    np.testing.assert_array_equal(clean.get_data()[0], epoch_data[0])
 
 
 def _eeg(n_channels=8, n_times=8000, seed=0, bursts=5):

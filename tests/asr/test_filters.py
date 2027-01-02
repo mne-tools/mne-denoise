@@ -66,9 +66,7 @@ def test_append_streaming_tail() -> None:
 
     # Regular case
     out = _append_streaming_tail(X, 2)
-    # Reflecting 4.0: [1.0, 2.0, 3.0, 4.0, 2*4.0 - 3.0, 2*4.0 - 2.0]
-    # tail = [5.0, 6.0]
-    assert np.allclose(out, [[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]])
+    assert np.allclose(out, [[1.0, 2.0, 3.0, 4.0, 3.0, 2.0]])
 
     # Error case
     with pytest.raises(ValueError, match="more samples than the lookahead tail"):
