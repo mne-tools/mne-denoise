@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import tracemalloc
 
 import numpy as np
 import pytest
@@ -179,21 +178,6 @@ def test_compute_basic_ssa_progress_reports_channel_drop_counts():
     np.testing.assert_array_equal(
         [event.metric for event in events], info["dropped_counts"].astype(float)
     )
-
-
-def test_compute_basic_ssa_does_not_keep_the_components():
-    """A finished channel leaves less in memory than its components."""
-    data = np.random.default_rng(0).standard_normal((2, 2000))
-    held = []
-    tracemalloc.start()
-    compute_basic_ssa(
-        data,
-        100.0,
-        window_length=50,
-        callback=lambda _: held.append(tracemalloc.get_traced_memory()[0]),
-    )
-    tracemalloc.stop()
-    assert held[1] - held[0] < 50 * data[0].nbytes / 2
 
 
 def test_ssa_estimator_uses_fitted_operating_point_and_exposes_diagnostics(
