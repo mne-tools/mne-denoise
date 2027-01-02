@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.viz.asr &#8212; mne-denoise 0.0.4.dev28+gc519a2a9c documentation</title>
+    <title>mne_denoise.viz.asr &#8212; mne-denoise 0.0.4.dev29+gb16e72b51 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=d54d26cc"></script>
+    <script src="../../../_static/documentation_options.js?v=1a28f079"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev28+gc519a2a9c" />
+  <meta name="docsearch:version" content="0.0.4.dev29+gb16e72b51" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -464,6 +464,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">..asr._spd</span><span class="w"> </span><span class="kn">import</span> <span class="n">_relative_floor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.theme</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">COLORS</span><span class="p">,</span>
     <span class="n">get_series_color</span><span class="p">,</span>
@@ -703,7 +704,7 @@
     <span class="k">if</span> <span class="n">cv</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">cv</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"diagnostics lack per-window component_variances."</span><span class="p">)</span>
     <span class="c1"># ratio &gt; 1 → component exceeded threshold → reconstructed</span>
-    <span class="n">ratio</span> <span class="o">=</span> <span class="n">cv</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">ct</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
+    <span class="n">ratio</span> <span class="o">=</span> <span class="n">cv</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">ct</span><span class="p">,</span> <span class="n">_relative_floor</span><span class="p">(</span><span class="n">cv</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
     <span class="n">starts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">diag</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"window_starts"</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">extent</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">starts</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="n">cv</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">and</span> <span class="n">sfreq</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
