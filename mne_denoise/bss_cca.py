@@ -241,16 +241,11 @@ def _learn_operator(
     slope_threshold: float | None = None,
     slope_band: tuple[float, float] | None = None,
     sfreq: float | None = None,
-    good: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Learn one channel-space BSS-CCA operator and diagnostics."""
     ext_start, ext_end, own_start, own_end = bound
     data = X[..., ext_start:ext_end]
     current, past = _lagged_pairs(data, lag_samples)
-    if good is not None and not good[ext_start:ext_end].all():
-        good = good[ext_start:ext_end]
-        pairs = good[lag_samples:] & good[:-lag_samples]
-        current, past, data = current[pairs], past[pairs], data[:, good]
     n_pairs, n_channels = current.shape
     if n_pairs < 2:
         raise ValueError(
@@ -402,8 +397,7 @@ def compute_bss_cca(
     Parameters
     ----------
     X : ndarray, shape (n_channels, n_times) or (n_epochs, n_channels, n_times)
-        Continuous or epoched channel-first data. In a continuous masked array,
-        samples masked in all channels are left out of the fit.
+        Continuous or epoched channel-first data.
     lag_samples : int or None, default=None
         Positive lag in samples. Defaults to one sample unless lag_seconds is set.
     lag_seconds : float or None, default=None
@@ -481,8 +475,6 @@ def compute_bss_cca(
     .. footbibliography::
     """
     callback = _validate_callback(callback)
-    mask = np.ma.getmask(X)
-    good = ~mask.all(axis=0) if mask.ndim == 2 else None
     X = check_channel_first_data(X, name="BSS-CCA")
     if not isinstance(preserve_mean, bool):
         raise TypeError("preserve_mean must be a bool")
@@ -534,27 +526,19 @@ def compute_bss_cca(
         else _segment_bounds(n_times, n_block=n_block, hop=hop)
     )
     operators = []
-    whole = None
     for block_idx, bound in enumerate(bounds):
-        # A block with too few good samples uses the fit of the whole recording
-        kept = np.ones(1) if good is None else good[slice(*bound[:2])]
-        few = not kept.all() and kept.sum() < _PAIRS_PER_CHANNEL_WARNING * len(X)
-        operator = (few and whole) or _learn_operator(
+        operator = _learn_operator(
             X,
             lag_samples=lag,
             n_remove=n_remove,
             rho_threshold=rho_threshold,
             reject=reject,
             threshold_on=threshold_on,
-            bound=(0, n_times, 0, n_times) if few else bound,
+            bound=bound,
             slope_threshold=slope_threshold,
             slope_band=slope_band,
             sfreq=sfreq,
-            good=good,
         )
-        if few:
-            whole = operator
-            operator = {**whole, "span": bound[:2], "own_span": bound[2:]}
         operators.append(operator)
         if segment_len is not None:
             _emit_progress(
@@ -753,6 +737,11 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         Fraction shared by neighboring blocks.
     preserve_mean : bool, default=True
         Add the fitted channel mean after cleaning.
+    reject_by_annotation : bool, default=True
+        Leave Raw segments annotated as bad out of the fit. They are replaced with
+        other good data of the recording, usually the data that follow, so a block
+        of segment_len that is mostly bad learns mostly from other blocks.
+        transform is still applied to the bad segments.
     verbose : bool, str, int, or None, default=None
         Logging level.
 
@@ -794,8 +783,7 @@ class BSSCCA(BaseEstimator, TransformerMixin):
     fit. MNE Raw, Epochs, and Evoked inputs preserve their container type and
     channel metadata :footcite:p:`declercq2006_bss_cca,vergult2007_bss_cca`.
     Channels listed in ``info["bads"]`` at fit time are left out of the
-    decomposition and pass through transform unchanged. Raw segments annotated as
-    bad are left out of the fit, but transform cleans them too.
+    decomposition and pass through transform unchanged.
 
     References
     ----------
@@ -826,6 +814,7 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         segment_len: float | None = None,
         overlap: float = 0.0,
         preserve_mean: bool = True,
+        reject_by_annotation: bool = True,
         verbose: bool | str | int | None = None,
     ) -> None:
         self.lag_samples = lag_samples
@@ -840,6 +829,7 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         self.segment_len = segment_len
         self.overlap = overlap
         self.preserve_mean = preserve_mean
+        self.reject_by_annotation = reject_by_annotation
         self.verbose = verbose
 
     @verbose
@@ -874,10 +864,23 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         data, data_sfreq, mne_type, _orig, picks, names = extract_data_from_mne(
             X, auto_pick=True, exclude_bads=True
         )
-        if mne_type == "raw":
-            marked = X.get_data(picks=picks[:1], reject_by_annotation="NaN")
-            bad = np.broadcast_to(np.isnan(marked), data.shape)
-            data = np.ma.array(data, mask=bad)
+        if mne_type == "raw" and self.reject_by_annotation:
+            _, times = X.get_data(
+                picks=picks[:1], reject_by_annotation="omit", return_times=True
+            )
+            good = X.time_as_index(times, use_rounding=True)
+            if good.size < data.shape[1]:
+                if good.size <= len(data):
+                    raise ValueError(
+                        f"BSS-CCA requires more good samples than channels, got "
+                        f"{good.size} samples outside bad annotations for "
+                        f"{len(data)} channels; annotate less data as bad or set "
+                        f"reject_by_annotation=False"
+                    )
+                # Fill bad segments with good data, so that blocks keep their position
+                filled = data[:, np.resize(good, data.shape[1])]
+                filled[:, good] = data[:, good]
+                data = filled
         sfreq = resolve_sfreq(self.sfreq, data_sfreq, required=False)
         _cleaned, info = compute_bss_cca(
             data,
