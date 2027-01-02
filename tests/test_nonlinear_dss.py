@@ -220,11 +220,20 @@ def test_iterative_dss_components_stay_distinct(method):
     _, found, _, _ = iterative_dss(data, np.zeros_like, 6, max_iter=2, random_state=0)
     assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
 
-    # Relaxation can cancel the filter
+    # Relaxation keeps the sources when the filter changes sign
     _, found, _, _ = iterative_dss(
-        data, np.tanh, 6, beta=beta_tanh, gamma=0.5, max_iter=50, random_state=0
+        data, lambda s: np.tanh(s) - s, 6, gamma=0.5, max_iter=50, random_state=0
     )
     assert_allclose(np.corrcoef(found), np.eye(6), atol=1e-10)
+    assert np.abs(np.corrcoef(found, sources)[:6, 6:]).max(axis=1).min() > 0.99
+
+    # alpha scales the beta part too, here with one beta per component
+    kwargs = {"method": method, "max_iter": 5, "random_state": 0}
+    _, expected, _, _ = iterative_dss(data, lambda s: s - np.tanh(s), 6, **kwargs)
+    _, found, _, _ = iterative_dss(
+        data, np.tanh, 6, alpha=-1.0, beta=lambda s: -np.ones(s.shape[:-1]), **kwargs
+    )
+    assert_allclose(found, expected, atol=1e-6)
 
 
 # =============================================================================

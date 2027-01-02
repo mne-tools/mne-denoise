@@ -1,0 +1,2 @@
+Fixed ``IterativeDSS`` and ``iterative_dss``: ``alpha`` now also scales the ``beta``
+part of the update, and ``gamma`` no longer cancels a filter that changes its sign.
