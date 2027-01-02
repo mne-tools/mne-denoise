@@ -818,3 +818,19 @@ def test_bad_channels_are_left_out_of_the_decomposition(muscle_data):
     np.testing.assert_allclose(
         cleaned.get_data(picks=good.ch_names), reference.get_data(), rtol=1e-10, atol=0
     )
+
+
+def test_reject_by_annotation(muscle_data):
+    """Bad segments are not used in the fit, and the other blocks keep theirs."""
+    mne = pytest.importorskip("mne")
+    data, _clean, sfreq = muscle_data
+    raw = mne.io.RawArray(data, mne.create_info(len(data), sfreq, "eeg"))
+    model = BSSCCA(n_remove=3, segment_len=250 / sfreq)
+    expected = model.fit(raw).cleaning_matrix_
+    raw._data[:, :250] = np.nan  # the first block
+    raw.set_annotations(mne.Annotations(0, 250 / sfreq, "BAD_movement"))
+    np.testing.assert_allclose(model.fit(raw).cleaning_matrix_[1:], expected[1:])
+
+    raw.set_annotations(mne.Annotations(0, raw.times[-1], "BAD_movement"))
+    with pytest.raises(ValueError, match="Too few samples"):
+        model.fit(raw)

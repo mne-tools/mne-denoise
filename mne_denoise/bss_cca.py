@@ -737,6 +737,9 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         Fraction shared by neighboring blocks.
     preserve_mean : bool, default=True
         Add the fitted channel mean after cleaning.
+    reject_by_annotation : bool, default=True
+        Replace Raw segments annotated as bad with other good data during the fit.
+        transform is still applied to them.
     verbose : bool, str, int, or None, default=None
         Logging level.
 
@@ -809,6 +812,7 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         segment_len: float | None = None,
         overlap: float = 0.0,
         preserve_mean: bool = True,
+        reject_by_annotation: bool = True,
         verbose: bool | str | int | None = None,
     ) -> None:
         self.lag_samples = lag_samples
@@ -823,6 +827,7 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         self.segment_len = segment_len
         self.overlap = overlap
         self.preserve_mean = preserve_mean
+        self.reject_by_annotation = reject_by_annotation
         self.verbose = verbose
 
     @verbose
@@ -854,9 +859,23 @@ class BSSCCA(BaseEstimator, TransformerMixin):
         """
         del y
         callback = _validate_callback(callback)
-        data, data_sfreq, _mne_type, _orig, _picks, names = extract_data_from_mne(
+        data, data_sfreq, mne_type, _orig, picks, names = extract_data_from_mne(
             X, auto_pick=True, exclude_bads=True
         )
+        if mne_type == "raw" and self.reject_by_annotation:
+            # Replace bad samples with good ones, so that blocks keep their position
+            _, times = X.get_data(
+                picks[:1], reject_by_annotation="omit", return_times=True
+            )
+            good = X.time_as_index(times, use_rounding=True)
+            if good.size <= len(data):
+                raise ValueError(
+                    "Too few samples outside bad annotations to fit BSS-CCA; set "
+                    "reject_by_annotation=False to use all samples"
+                )
+            index = np.resize(good, data.shape[1])
+            index[good] = good
+            data = np.take(data, index, axis=1)
         sfreq = resolve_sfreq(self.sfreq, data_sfreq, required=False)
         _cleaned, info = compute_bss_cca(
             data,
