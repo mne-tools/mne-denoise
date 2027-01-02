@@ -66,7 +66,8 @@ def test_sound_ref_best_matches_tesa_pipeline(eeg_info):
     operator, sigmas, _, best = compute_sound_ref_best(
         data, leadfield, lambda_=lambda_, n_iter=n_iter, random_state=seed
     )
-    assert best == int(np.argmin(_ddwiener(data)))
+    centered = data - data.mean(axis=1, keepdims=True)
+    assert best == int(np.argmin(_ddwiener(centered)))
 
     # Explicit tesa_sound path: SOUND on n-1 channels in best-channel
     # reference, then reconstruct through the average-referenced lead field.
@@ -120,6 +121,12 @@ def test_sound_tol_none_matches_reference_iteration_count(eeg_info):
     assert first[2].shape == (7,)
     for expected, actual in zip(first, second, strict=True):
         np.testing.assert_allclose(expected, actual)
+    # Neither channel offsets nor the order of the samples change the operator.
+    shifted = data[:, ::-1] + data[:, :1]
+    for compute in (compute_sound, compute_sound_ref_best):
+        expected = compute(data, leadfield, random_state=0)[0]
+        actual = compute(shifted, leadfield, random_state=0)[0]
+        np.testing.assert_allclose(actual, expected)
 
 
 def test_compute_sound_ref_best_progress_is_one_stream():
@@ -239,6 +246,8 @@ def test_compute_sound_all_zero_data_raises():
     """Degenerate input gives a clear error rather than silent NaNs."""
     with pytest.raises(ValueError, match="zero noise estimate"):
         compute_sound(np.zeros((6, 50)), np.zeros((6, 30)))
+    with pytest.raises(ValueError, match="because the data are constant"):
+        compute_sound(np.full((6, 50), 0.1), np.zeros((6, 30)))
 
 
 @pytest.fixture(scope="module")
