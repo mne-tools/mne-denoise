@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mne_denoise.ssa.basic &#8212; mne-denoise 0.0.4.dev26+g78cf855a2 documentation</title>
+    <title>mne_denoise.ssa.basic &#8212; mne-denoise 0.0.4.dev27+gcda75cead documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=196b54bb"></script>
+    <script src="../../../_static/documentation_options.js?v=e414b0d2"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -64,7 +64,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4.dev26+g78cf855a2" />
+  <meta name="docsearch:version" content="0.0.4.dev27+gcda75cead" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -826,6 +826,7 @@
             <span class="n">return_info</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">cleaned</span><span class="p">[</span><span class="n">channel_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>
+        <span class="k">del</span> <span class="n">info</span><span class="p">[</span><span class="s2">"components"</span><span class="p">]</span>  <span class="c1"># too large to keep for every channel</span>
         <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">)</span>
         <span class="n">_emit_progress</span><span class="p">(</span>
             <span class="n">callback</span><span class="p">,</span>
