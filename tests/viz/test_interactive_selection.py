@@ -135,6 +135,13 @@ def test_selector_apply_has_identity_baseline_and_excludes_selected_dss_componen
     assert cleaned.shape == data.shape
     assert not np.allclose(cleaned, data)
 
+    # What is removed is the pattern times the source, also with normalize_input
+    dss.set_params(normalize_input=True).fit(data)
+    selector = plot_component_selector(dss, data, sfreq=100.0, show=False)
+    _fake_click(selector.fig, _axes_for(selector, 0))
+    removed = np.outer(dss.patterns_[:, 0], dss.transform(data)[0])
+    assert np.allclose(data - selector.apply(), removed, atol=1e-10)
+
 
 def test_selector_iterative_dss_supports_public_selection_output():
     """Iterative DSS follows the same selection controller contract."""

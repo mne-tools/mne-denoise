@@ -325,7 +325,7 @@ def _prepare_selection_state(estimator: Any, data: Any) -> _SelectionState:
         sources = estimator._line_part(sources, estimator.bias._harmonic_freqs)
     else:
         working = continuous
-        if estimator.normalize_input and not getattr(estimator, "whiten", False):
+        if kind == "iterative_dss" and estimator.normalize_input:
             channel_scale = np.asarray(estimator.channel_norms_, dtype=float)
             if channel_scale.shape != (patterns.shape[0],):
                 raise ValueError(

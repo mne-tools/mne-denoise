@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+from types import SimpleNamespace
 
 import mne
 import numpy as np
@@ -951,6 +952,11 @@ class TestSegmentedDSS:
         pwr_after = avg_power_at_freq(cleaned_data, 50.0, sfreq)
         assert pwr_after < pwr_before
 
+        # A segment is cleaned like a plain fit of the same samples
+        stop = dss.segment_results_[0]["end"]
+        plain = dss.set_params(adaptive=False).fit_transform(data[:, :stop])
+        assert_allclose(cleaned_data[:, :stop], plain)
+
 
 class TestAutoSelect:
     """Tests for automatic component selection (n_select='outlier', etc.)."""
@@ -1016,6 +1022,11 @@ class TestSmoothingDecomposition:
         ratio = np.std(result_data) / np.std(data)
         assert ratio > 0.3, f"Smooth likely lost: ratio={ratio:.3f}"
 
+        # The same as normalizing the channels by hand and scaling the output back
+        norms = dss.channel_norms_[:, np.newaxis]
+        dss.set_params(normalize_input=False)
+        assert_allclose(result_data, dss.fit_transform(data / norms) * norms)
+
     def test_smooth_adaptive_cleans_artifact(self):
         """Smooth + adaptive should still reduce artifact power."""
         from scipy.signal import welch
@@ -1045,6 +1056,15 @@ class TestSmoothingDecomposition:
         pwr_before = avg_power_at_freq(data, 50.0, sfreq)
         pwr_after = avg_power_at_freq(cleaned_data, 50.0, sfreq)
         assert pwr_after < pwr_before
+
+        # The smoother gets normalized channels in fit, transform and each segment
+        seen = []
+        smoother = SimpleNamespace(
+            apply=lambda x: seen.append(np.linalg.norm(x, axis=1)) or 0 * x
+        )
+        dss.set_params(smooth=smoother).fit(data).transform(data)
+        dss.fit_transform(data)
+        assert_allclose(seen, 1.0)
 
 
 class TestCapAndFloor:
@@ -1186,6 +1206,9 @@ def test_get_normalized_patterns_returns_unit_columns():
     assert_allclose(np.linalg.norm(patterns, axis=0), 1.0, rtol=1e-10)
     # The stored patterns keep their physical scale
     assert not np.allclose(np.linalg.norm(dss.patterns_, axis=0), 1.0)
+    # and equal the regression of the recorded channels on the sources
+    sources = dss.transform(data)
+    assert_allclose(dss.patterns_, data @ sources.T / data.shape[1])
 
 
 def test_empty_segmentation_raises():
