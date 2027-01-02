@@ -101,6 +101,7 @@ def test_plot_signal_overlay_scales_and_adds_public_annotations(tmp_path):
         before,
         after,
         times=times,
+        scale_after=True,
         reference=reference,
         highlight_mask=np.array([False, True, False, False, True]),
         highlight_spans=[{"onset": 1.0, "duration": 0.5, "label": "window"}],
@@ -128,7 +129,9 @@ def test_plot_signal_overlay_scales_and_adds_public_annotations(tmp_path):
 
     # MEG in tesla is scaled too
     tesla = 1e-13 * before
-    fig = plot_signal_overlay(tesla, 0.5 * tesla, times=times, show=False)
+    fig = plot_signal_overlay(
+        tesla, 0.5 * tesla, times=times, scale_after=True, show=False
+    )
     np.testing.assert_allclose(fig.axes[0].lines[1].get_ydata(), tesla)
 
 

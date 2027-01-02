@@ -463,7 +463,7 @@ def plot_signal_overlay(
     pick=None,
     start=None,
     stop=None,
-    scale_after=True,
+    scale_after=False,
     before_label="Before",
     after_label="After",
     x_label="Time",
