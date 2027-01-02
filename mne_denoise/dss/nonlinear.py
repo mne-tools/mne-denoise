@@ -284,8 +284,8 @@ def iterative_dss(
 
     Parameters
     ----------
-    data : ndarray, shape (n_channels, n_times) or (n_channels, n_times, n_epochs)
-        Channel-first data; epochs are flattened for the solve.
+    data : ndarray, shape (n_channels, n_times) or (n_epochs, n_channels, n_times)
+        Continuous or epoched data; epochs are joined in time for the solve.
     denoiser : callable
         Nonlinear source transformation.
     n_components : int
@@ -730,7 +730,8 @@ class IterativeDSS:
         Parameters
         ----------
         X : mne.io.BaseRaw, mne.BaseEpochs, or ndarray
-            Training data in channel-first NumPy layout or an MNE container.
+            Training data. Arrays are ``(n_channels, n_times)`` or
+            ``(n_epochs, n_channels, n_times)``.
         callback : callable or None, default=None
             Synchronous fixed-point progress callback.
         verbose : bool, str, int, or None, default=None
@@ -919,8 +920,8 @@ class IterativeDSS:
 
         Parameters
         ----------
-        X : ndarray
-            Channel-first data.
+        X : mne.io.BaseRaw, mne.BaseEpochs, or ndarray
+            Training data, as in ``fit``.
         callback : callable or None, default=None
             Synchronous progress callback for fitting.
         verbose : bool, str, int, or None, default=None
