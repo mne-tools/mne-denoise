@@ -90,9 +90,15 @@ def test_iterative_dss_methods_return_component_contract():
     rng = np.random.default_rng(42)
     data = rng.standard_normal((8, 2000))
 
+    def power(source):
+        return source @ source  # fails with several sources at once
+
+    def denoiser(source):
+        return power(source) * source
+
     for method in ("deflation", "symmetric"):
         filters, sources, patterns, conv = iterative_dss(
-            data, KurtosisDenoiser(), n_components=3, method=method, max_iter=10
+            data, denoiser, 3, method=method, max_iter=10, alpha=power, beta=power
         )
 
         assert filters.shape == (3, 8)

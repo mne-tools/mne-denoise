@@ -1,0 +1,2 @@
+Fixed ``method="symmetric"`` of ``IterativeDSS`` and ``iterative_dss`` passing all sources at once to
+the denoiser, ``alpha`` and ``beta``. They now get one source at a time, as with deflation.

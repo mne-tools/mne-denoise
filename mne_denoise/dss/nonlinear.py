@@ -521,16 +521,13 @@ def _iterative_dss_symmetric(
         # W: (n_comp, n_white), X: (n_white, n_times) -> S: (n_comp, n_times)
         S = W @ X_whitened
 
-        # 2. Apply denoiser (vectorized)
-        S_denoised = denoiser(S)
+        # 2. Apply denoiser to one source at a time
+        S_denoised = np.stack([denoiser(source) for source in S])
 
         # Apply alpha
         if alpha_func is not None:
-            # Broadcast alpha across columns if it returns (n_comp,) or scalar
-            a = alpha_func(S)
-            if np.ndim(a) == 1:
-                a = a[:, np.newaxis]
-            S_denoised = a * S_denoised
+            a = np.array([alpha_func(source) for source in S])
+            S_denoised = a.reshape(len(S), -1) * S_denoised
 
         # 3. Update weights
         # Gradient part: E[S_denoised @ X.T] -> (n_comp, n_white)
@@ -539,10 +536,8 @@ def _iterative_dss_symmetric(
         # Beta part
         step_beta = 0.0
         if beta_func is not None:
-            b = beta_func(S)
-            if np.ndim(b) == 1:
-                b = b[:, np.newaxis]
-            step_beta = b
+            b = np.array([beta_func(source) for source in S])
+            step_beta = b[:, np.newaxis]
 
         W = gradient + step_beta * W
 
