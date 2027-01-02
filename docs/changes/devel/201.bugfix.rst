@@ -1,0 +1,2 @@
+Fixed ``ASR``, ``AdaptiveASR``, ``GuidedASR`` and ``JugglerASR`` ignoring ``picks``. The default is
+now ``None``, which chooses the channels as before.

@@ -20,14 +20,16 @@ def _mne_instance_types() -> tuple[type, ...]:
 
 
 def _get_homogeneous_picks(
-    inst: Any, auto_pick: bool | str = "auto"
+    inst: Any, auto_pick: bool | str = "auto", picks: Any = None
 ) -> np.ndarray | None:
     """Choose one homogeneous data channel type from an MNE object."""
     mne_types = _mne_instance_types()
     if not isinstance(inst, mne_types):
         return None
 
-    indices_by_type = _mne.mne.channel_indices_by_type(inst.info, exclude=())
+    indices_by_type = _mne.mne.channel_indices_by_type(
+        inst.info, picks=picks, exclude=()
+    )
     priority = ("mag", "grad", "eeg")
     present_types = [
         ch_type for ch_type in priority if len(indices_by_type[ch_type]) > 0
@@ -51,6 +53,9 @@ def _get_homogeneous_picks(
         else:
             raise ValueError(msg)
 
+    if picks is not None and len(present_types) < 2:
+        return np.array(sum(indices_by_type.values(), []), dtype=int)
+
     if best_picks is None or len(best_picks) == len(inst.ch_names):
         return None
 
@@ -68,6 +73,7 @@ def _resolve_mne_picks(
     ch_names: list[str] | None,
     auto_pick: bool | str,
     exclude_bads: bool,
+    picks: Any = None,
 ) -> np.ndarray | None:
     """Resolve the channel-selection policy for an MNE instance."""
     if ch_names is not None:
@@ -93,7 +99,7 @@ def _resolve_mne_picks(
         if picks.size == 0:
             raise ValueError("No data channels found for joint decomposition")
     elif auto_pick is not False:
-        picks = _get_homogeneous_picks(inst, auto_pick=auto_pick)
+        picks = _get_homogeneous_picks(inst, auto_pick, picks)
     else:
         picks = None
 
@@ -185,6 +191,7 @@ def extract_data_from_mne(
     concatenate_epochs: bool = False,
     channel_first_epochs: bool = False,
     exclude_bads: bool = False,
+    picks: Any = None,
 ) -> tuple[np.ndarray, float | None, str, Any, np.ndarray | None, list[str] | None]:
     """Extract data, sampling frequency, and channel metadata.
 
@@ -203,6 +210,8 @@ def extract_data_from_mne(
         Return MNE Epochs as (n_channels, n_times, n_epochs).
     exclude_bads : bool, default=False
         Exclude MNE bad channels from automatic selection.
+    picks : str, list, or None, default=None
+        MNE channels to choose from; None means all. Ignored if ch_names is given.
 
     Returns
     -------
@@ -228,7 +237,6 @@ def extract_data_from_mne(
     sfreq = None
     mne_type = "array"
     orig_inst = None
-    picks = None
     extracted_ch_names = None
 
     if concatenate_epochs and channel_first_epochs:
@@ -247,7 +255,7 @@ def extract_data_from_mne(
 
         orig_inst = X
         sfreq = X.info["sfreq"]
-        picks = _resolve_mne_picks(X, ch_names, auto_pick, exclude_bads)
+        picks = _resolve_mne_picks(X, ch_names, auto_pick, exclude_bads, picks)
         if picks is None:
             data = X.get_data()
             extracted_ch_names = X.ch_names.copy()
@@ -258,6 +266,7 @@ def extract_data_from_mne(
         if _mne.mne is None and hasattr(X, "get_data") and hasattr(X, "info"):
             _mne.require_mne("MNE data input support")
         # Assume array
+        picks = None
         data = np.asarray(X)
 
     if data.ndim not in (2, 3):

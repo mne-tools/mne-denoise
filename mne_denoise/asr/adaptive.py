@@ -75,8 +75,9 @@ class AdaptiveASR(ASR):
         Fraction of low-RMS values excluded from threshold estimation.
     min_clean_fraction : float, default=0.25
         Minimum central fraction used for clean RMS statistics.
-    picks : str, list of str, list of int, or None, default="eeg"
-        MNE channels to process; NumPy input uses all rows.
+    picks : str, list of str, list of int, or None, default=None
+        MNE channels to process; NumPy input uses all rows. None takes the first of
+        magnetometers, gradiometers, and EEG found in the data.
     reject_by_annotation : bool, default=True
         Exclude bad annotated samples during calibration.
     skip_by_annotation : tuple of str, default=("bad", "bad_acq_skip")
@@ -159,7 +160,7 @@ class AdaptiveASR(ASR):
         max_dims: float | int = 0.66,
         max_dropout_fraction: float = 0.1,
         min_clean_fraction: float = 0.25,
-        picks: str | list[str] | list[int] | None = "eeg",
+        picks: str | list[str] | list[int] | None = None,
         reject_by_annotation: bool = True,
         skip_by_annotation: tuple[str, ...] = ("bad", "bad_acq_skip"),
         regularization: float = 1e-8,
@@ -271,7 +272,7 @@ class AdaptiveASR(ASR):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            picks=self.picks,
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -401,7 +402,7 @@ class AdaptiveASR(ASR):
 
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             X,
-            auto_pick=True,
+            picks=self.picks,
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -500,7 +501,7 @@ class AdaptiveASR(ASR):
         callback = _validate_callback(callback)
         self._check_is_fitted()
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            X, auto_pick=True
+            X, picks=self.picks
         )
         if mne_type == "evoked":
             raise ValueError("AdaptiveASR.transform() does not support Evoked data")
@@ -693,7 +694,7 @@ class AdaptiveASR(ASR):
         )
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             X,
-            auto_pick=True,
+            picks=self.picks,
         )
         if mne_type == "evoked":
             raise ValueError(

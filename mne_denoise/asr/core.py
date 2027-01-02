@@ -61,8 +61,9 @@ class ASR(BaseEstimator, TransformerMixin):
         Required for the "riemannian" backend.
     calibration : {"auto", "manual"}, default="auto"
         Whether to select clean calibration windows or use all supplied samples.
-    picks : str, list of str, list of int, or None, default="eeg"
-        MNE channels to process. NumPy input uses all rows.
+    picks : str, list of str, list of int, or None, default=None
+        MNE channels to process. NumPy input uses all rows. None takes the first of
+        magnetometers, gradiometers, and EEG found in the data.
     calibration_window_length : float, default=1.0
         Window length in seconds for automatic calibration selection.
     calibration_window_overlap : float, default=0.66
@@ -154,7 +155,7 @@ class ASR(BaseEstimator, TransformerMixin):
         method: str = "standard",
         experimental: bool = False,
         calibration: str = "auto",
-        picks: str | list[str] | list[int] | None = "eeg",
+        picks: str | list[str] | list[int] | None = None,
         calibration_window_length: float = 1.0,
         calibration_window_overlap: float = 0.66,
         ref_max_bad_channels: float = 0.075,
@@ -266,7 +267,7 @@ class ASR(BaseEstimator, TransformerMixin):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            picks=self.picks,
             concatenate_epochs=True,
         )
         if mne_type == "evoked":
@@ -416,7 +417,7 @@ class ASR(BaseEstimator, TransformerMixin):
         callback = _validate_callback(callback)
         self._check_is_fitted()
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
-            X, auto_pick=True
+            X, picks=self.picks
         )
         sfreq = self._resolve_sfreq(sfreq, fitted=True)
         if not np.isclose(sfreq, self.sfreq_):

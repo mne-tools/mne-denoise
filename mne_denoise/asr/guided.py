@@ -277,8 +277,9 @@ class GuidedASR(ASR):
         Fraction of low-RMS values excluded from threshold estimation.
     min_clean_fraction : float, default=0.25
         Minimum central fraction used for clean RMS statistics.
-    picks : str, list of str, list of int, or None, default="eeg"
-        MNE channels to process; NumPy input uses all rows.
+    picks : str, list of str, list of int, or None, default=None
+        MNE channels to process; NumPy input uses all rows. None takes the first of
+        magnetometers, gradiometers, and EEG found in the data.
     calibration : {"auto", "manual"}, default="auto"
         Calibration mode.
     calibration_window_length : float, default=1.0
@@ -359,7 +360,7 @@ class GuidedASR(ASR):
         window_overlap: float = 0.66,
         max_dropout_fraction: float = 0.1,
         min_clean_fraction: float = 0.25,
-        picks: str | list[str] | list[int] | None = "eeg",
+        picks: str | list[str] | list[int] | None = None,
         calibration: str = "auto",
         calibration_window_length: float = 1.0,
         calibration_window_overlap: float = 0.66,
@@ -502,7 +503,7 @@ class GuidedASR(ASR):
             data_2d, _, _, _, _, _ = extract_data_from_mne(
                 X,
                 ch_names=self.ch_names_,
-                auto_pick=True,
+                picks=self.picks,
                 concatenate_epochs=True,
             )
             data_2d = np.asarray(data_2d, dtype=np.float64)

@@ -171,8 +171,9 @@ class JugglerASR(ASR):
         Maximum dropped-sample fraction per window.
     min_clean_fraction : float, default=0.25
         Minimum clean fraction for threshold estimation.
-    picks : str, list of str, list of int, or None, default="eeg"
-        MNE channels to process; NumPy input uses all rows.
+    picks : str, list of str, list of int, or None, default=None
+        MNE channels to process; NumPy input uses all rows. None takes the first of
+        magnetometers, gradiometers, and EEG found in the data.
     calibration_window_length : float, default=1.0
         Fallback calibration-window length.
     calibration_window_overlap : float, default=0.66
@@ -256,7 +257,7 @@ class JugglerASR(ASR):
         window_overlap: float = 0.66,
         max_dropout_fraction: float = 0.1,
         min_clean_fraction: float = 0.25,
-        picks: str | list[str] | list[int] | None = "eeg",
+        picks: str | list[str] | list[int] | None = None,
         calibration_window_length: float = 1.0,
         calibration_window_overlap: float = 0.66,
         ref_max_bad_channels: float = 0.075,
@@ -393,7 +394,7 @@ class JugglerASR(ASR):
         fit_input = X if calibration is None else calibration
         data, sfreq, mne_type, orig_inst, picks, ch_names = extract_data_from_mne(
             fit_input,
-            auto_pick=True,
+            picks=self.picks,
             concatenate_epochs=True,
         )
         if mne_type == "evoked":

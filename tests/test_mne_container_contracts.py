@@ -231,3 +231,10 @@ def test_mne_container_contracts_preserve_identity_and_metadata(
 
     if kind == MNE_RAW:
         _assert_fitted_raw_layout_safety(case, estimator, inst, names)
+
+    if hasattr(estimator, "picks"):
+        estimator.set_params(picks=list(names[1:5]), cutoff=1.0)
+        cleaned = estimator.fit_transform(inst)
+        for name in names:
+            changed = (cleaned.get_data(name) != inst.get_data(name)).any()
+            assert changed == (name in names[1:5])
