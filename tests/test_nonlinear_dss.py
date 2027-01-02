@@ -90,19 +90,15 @@ def test_iterative_dss_methods_return_component_contract():
     rng = np.random.default_rng(42)
     data = rng.standard_normal((8, 2000))
 
+    def power(source):
+        return source @ source  # fails with several sources at once
+
     def denoiser(source):
-        assert source.shape == (2000,)  # one source at a time
-        return np.tanh(source)
+        return power(source) * source
 
     for method in ("deflation", "symmetric"):
         filters, sources, patterns, conv = iterative_dss(
-            data,
-            denoiser,
-            n_components=3,
-            method=method,
-            max_iter=10,
-            alpha=lambda source: 1 / np.std(denoiser(source)),
-            beta=lambda source: -np.mean(1 - denoiser(source) ** 2),
+            data, denoiser, 3, method=method, max_iter=10, alpha=power, beta=power
         )
 
         assert filters.shape == (3, 8)
