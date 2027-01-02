@@ -90,9 +90,19 @@ def test_iterative_dss_methods_return_component_contract():
     rng = np.random.default_rng(42)
     data = rng.standard_normal((8, 2000))
 
+    def denoiser(source):
+        assert source.shape == (2000,)  # one source at a time
+        return np.tanh(source)
+
     for method in ("deflation", "symmetric"):
         filters, sources, patterns, conv = iterative_dss(
-            data, KurtosisDenoiser(), n_components=3, method=method, max_iter=10
+            data,
+            denoiser,
+            n_components=3,
+            method=method,
+            max_iter=10,
+            alpha=lambda source: 1 / np.std(denoiser(source)),
+            beta=lambda source: -np.mean(1 - denoiser(source) ** 2),
         )
 
         assert filters.shape == (3, 8)
@@ -296,15 +306,6 @@ def test_iterative_dss_orthogonality_check():
     corr_sym = np.corrcoef(sources_sym)
     off_diag_sym = corr_sym - np.diag(np.diag(corr_sym))
     assert np.max(np.abs(off_diag_sym)) < 1e-10, "Symmetric sources not decorrelated"
-
-    # The denoiser works along time, one source at a time
-    def one_by_one(sources):
-        return np.stack([denoiser(source) for source in sources])
-
-    _, expected, _, _ = iterative_dss(
-        data, one_by_one, n_components=3, method="symmetric", random_state=42
-    )
-    assert_allclose(sources_sym, expected)
 
 
 def test_iterative_dss_one_degenerate_signal():

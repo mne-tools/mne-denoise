@@ -10,7 +10,6 @@ from .._data import continuous_to_epochs, epochs_to_continuous, extract_data_fro
 from .._logging import logger, verbose
 from ..progress import _emit_progress, _ProgressCallback, _validate_callback
 from ._whitening import whiten_from_data_covariance
-from .denoisers import NonlinearDenoiser
 
 
 def _resolve_callable(param, x, default=None):
@@ -522,19 +521,13 @@ def _iterative_dss_symmetric(
         # W: (n_comp, n_white), X: (n_white, n_times) -> S: (n_comp, n_times)
         S = W @ X_whitened
 
-        # 2. Apply denoiser; a NonlinearDenoiser takes one source at a time
-        if isinstance(denoiser, NonlinearDenoiser):
-            S_denoised = np.apply_along_axis(denoiser, 1, S)
-        else:
-            S_denoised = denoiser(S)
+        # 2. Apply denoiser to one source at a time
+        S_denoised = np.stack([denoiser(source) for source in S])
 
         # Apply alpha
         if alpha_func is not None:
-            # Broadcast alpha across columns if it returns (n_comp,) or scalar
-            a = alpha_func(S)
-            if np.ndim(a) == 1:
-                a = a[:, np.newaxis]
-            S_denoised = a * S_denoised
+            a = np.array([alpha_func(source) for source in S])
+            S_denoised = a.reshape(len(S), -1) * S_denoised
 
         # 3. Update weights
         # Gradient part: E[S_denoised @ X.T] -> (n_comp, n_white)
@@ -543,10 +536,8 @@ def _iterative_dss_symmetric(
         # Beta part
         step_beta = 0.0
         if beta_func is not None:
-            b = beta_func(S)
-            if np.ndim(b) == 1:
-                b = b[:, np.newaxis]
-            step_beta = b
+            b = np.array([beta_func(source) for source in S])
+            step_beta = b[:, np.newaxis]
 
         W = gradient + step_beta * W
 

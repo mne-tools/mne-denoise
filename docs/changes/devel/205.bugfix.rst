@@ -1,2 +1,2 @@
-Fixed ``method="symmetric"`` of ``IterativeDSS`` and ``iterative_dss`` with the mask, spectrogram, DCT
-and quasi-periodic denoisers: they worked across the components instead of along time.
+Fixed ``method="symmetric"`` of ``IterativeDSS`` and ``iterative_dss`` passing all sources at once to
+the denoiser, ``alpha`` and ``beta``. They now get one source at a time, as with deflation.
