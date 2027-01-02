@@ -355,6 +355,7 @@ def compute_basic_ssa(
             return_info=True,
         )
         cleaned[channel_idx] = result
+        del info["components"]  # too large to keep for every channel
         records.append(info)
         _emit_progress(
             callback,
