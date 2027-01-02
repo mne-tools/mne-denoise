@@ -1,0 +1,3 @@
+Fixed ``plot_signal_overlay`` and ``plot_asr_component_reconstruction`` for MEG: the scaled curve
+was flat and the map was empty. ``plot_signal_overlay`` no longer rescales the "after" curve by
+default; use ``scale_after=True`` for that.

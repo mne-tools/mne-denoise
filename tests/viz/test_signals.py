@@ -92,15 +92,16 @@ def test_plot_power_ratio_map_uses_after_over_before_and_channel_metadata():
 def test_plot_signal_overlay_scales_and_adds_public_annotations(tmp_path):
     """Overlay scaling, reference traces, highlights, and file output are usable."""
     times = np.arange(5, dtype=float)
-    before = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    before = 1e-13 * np.array([1.0, 2.0, 3.0, 4.0, 5.0])  # MEG in tesla
     after = 2.0 * before
-    reference = before - 0.25
+    reference = 0.5 * before
     path = tmp_path / "overlay.png"
 
     fig = plot_signal_overlay(
         before,
         after,
         times=times,
+        scale_after=True,
         reference=reference,
         highlight_mask=np.array([False, True, False, False, True]),
         highlight_spans=[{"onset": 1.0, "duration": 0.5, "label": "window"}],
@@ -119,9 +120,7 @@ def test_plot_signal_overlay_scales_and_adds_public_annotations(tmp_path):
     assert ax.get_ylabel() == "Amplitude"
     assert ax.collections
 
-    unscaled = plot_signal_overlay(
-        before, after, times=times, scale_after=False, show=False
-    )
+    unscaled = plot_signal_overlay(before, after, times=times, show=False)
     unscaled_axis = next(ax for ax in unscaled.axes if ax.get_ylabel() == "Amplitude")
     unscaled_lines = {line.get_label(): line for line in unscaled_axis.lines}
     np.testing.assert_allclose(unscaled_lines["After"].get_ydata(), after)

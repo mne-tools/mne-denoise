@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..asr._spd import _relative_floor
 from .theme import (
     COLORS,
     get_series_color,
@@ -235,7 +236,7 @@ def plot_asr_component_reconstruction(
     if cv.ndim != 2 or cv.size == 0:
         raise ValueError("diagnostics lack per-window component_variances.")
     # ratio > 1 → component exceeded threshold → reconstructed
-    ratio = cv / np.maximum(ct, np.finfo(float).eps)
+    ratio = cv / np.maximum(ct, _relative_floor(cv.max()))
     starts = np.asarray(diag.get("window_starts", []), dtype=float)
     extent = None
     if starts.size == cv.shape[0] and sfreq > 0:

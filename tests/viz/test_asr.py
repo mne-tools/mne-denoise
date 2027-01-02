@@ -38,7 +38,7 @@ def fitted_asr():
             spatial, rng.standard_normal(150)
         )
     estimator = ASR(sfreq=SFREQ, cutoff=10.0, verbose=False)
-    estimator.fit_transform(data)
+    estimator.fit_transform(1e-13 * data)  # MEG in tesla
     return estimator
 
 
@@ -53,6 +53,7 @@ def test_asr_diagnostic_plots_expose_documented_axes(fitted_asr):
     assert isinstance(fig, plt.Figure)
     assert ax.get_xlabel() == "Time (s)"
     assert ax.get_ylabel() == "Component"
+    assert ax.images[0].get_array().max() > 1  # some components are reconstructed
 
 
 def test_plot_asr_repair_timeline_reuses_existing_axis(fitted_asr):
