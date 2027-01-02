@@ -236,7 +236,6 @@ def plot_asr_component_reconstruction(
     if cv.ndim != 2 or cv.size == 0:
         raise ValueError("diagnostics lack per-window component_variances.")
     # ratio > 1 → component exceeded threshold → reconstructed
-    # The floor hides components with only rounding error
     ratio = cv / np.maximum(ct, _relative_floor(cv.max()))
     starts = np.asarray(diag.get("window_starts", []), dtype=float)
     extent = None
