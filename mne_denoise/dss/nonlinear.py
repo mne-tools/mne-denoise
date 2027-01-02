@@ -611,8 +611,7 @@ class IterativeDSS:
     """Iterative DSS transformer.
 
     The estimator fits fixed-point nonlinear DSS filters on NumPy arrays or MNE
-    ``Raw``/``Epochs`` inputs. NumPy input uses ``(n_channels, n_times)`` or
-    ``(n_epochs, n_channels, n_times)``.
+    ``Raw``/``Epochs`` inputs.
 
     Parameters
     ----------
@@ -731,7 +730,8 @@ class IterativeDSS:
         Parameters
         ----------
         X : mne.io.BaseRaw, mne.BaseEpochs, or ndarray
-            Training data as a NumPy array or an MNE container.
+            Training data. Arrays are ``(n_channels, n_times)`` or
+            ``(n_epochs, n_channels, n_times)``.
         callback : callable or None, default=None
             Synchronous fixed-point progress callback.
         verbose : bool, str, int, or None, default=None

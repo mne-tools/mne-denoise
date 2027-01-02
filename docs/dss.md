@@ -59,8 +59,7 @@ cardiac procedure.
 `IterativeDSS` and `iterative_dss` use fixed-point updates with a nonlinear
 denoiser such as `KurtosisDenoiser`, `RobustTanhDenoiser`, or a local-variance
 mask. Stopping rules, denoiser choice, and component count are explicit user
-choices. Unlike `DSS`, they read 3D NumPy input as
-`(n_epochs, n_channels, n_times)`, the layout of MNE `Epochs`.
+choices. 3D NumPy arrays must be in MNE order, `(n_epochs, n_channels, n_times)`.
 
 ## DSS variants
 
