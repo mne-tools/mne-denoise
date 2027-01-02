@@ -183,6 +183,16 @@ def test_juggler_get_calibration_mask_after_fit():
     assert mask.shape == (clean.shape[1],)
     assert mask.sum() == int(asr.calibration_info_["reference_selected_samples"])
 
+    # the calibration_mask input is combined with the annotations
+    mne = pytest.importorskip("mne")
+    raw = mne.io.RawArray(clean, mne.create_info(8, sfreq, "eeg"))
+    raw.set_annotations(mne.Annotations(4.0, 1.0, "BAD_motion"))
+    mask = np.arange(clean.shape[1]) >= 250
+    keep = mask.copy()
+    keep[1000:1250] = False
+    asr.fit(raw, calibration_mask=mask)
+    np.testing.assert_allclose(asr.T_, asr.fit(clean[:, keep]).T_)
+
 
 def test_juggler_rejects_invalid_selection_parameters():
     """Selector and estimator reject invalid Juggler-specific options."""

@@ -1,0 +1,2 @@
+Fixed ``ASR``, ``AdaptiveASR`` and ``JugglerASR`` stopping with an ``IndexError`` when
+``calibration_mask`` is used on a ``Raw`` with bad annotations.
